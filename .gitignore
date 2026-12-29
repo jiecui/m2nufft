@@ -31,3 +31,4 @@ models/
 gcp-vscode-ssh/
 *.json
 .Rhistory
+.github/
