@@ -16,7 +16,7 @@ function plot_error_analysis(e_table, options)
     % See also .
 
     % Copyright 2024 Richard J. Cui. Created: Sun 07/07/2024 01:03:08.462 AM
-    % $Revision: 0.1 $  $Date: Sun 07/07/2024 01:03:08.463 AM $
+    % $Revision: 0.2 $  $Date: Tue 12/29/2026  9:37:04.787 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -34,7 +34,7 @@ function plot_error_analysis(e_table, options)
         options.TimePointsMethod (1, :) string ...
             {mustBeMember(options.TimePointsMethod, ...
              ["Uniform", "MissingPoints", "ArithmeticSampling", "Jittering"])} ...
-            = ["Uniform", "MissingPoints", "ArithmeticSampling", "Jittering"] % method to generate time points
+            = string(fieldnames(e_table)) % method to generate time points (default: all in e_table)
         options.XLim (1, 2) double {mustBeReal, mustBeFinite} = [0, 0.5] % x axis limit (Hz)
         options.YLim (1, 2) double {mustBeReal, mustBeFinite} = [2, 10] % y axis limit (dB^2)
     end % optional

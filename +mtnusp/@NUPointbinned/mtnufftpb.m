@@ -26,7 +26,7 @@ function [J, f, Mpt, Npt] = mtnufftpb(this, y, t, options)
     % See also .
 
     % 2022-2026 Richard J. Cui. Created: Mon 07/11/2022 11:22:09.279 PM
-    % $Revision: 0.5 $  $Date: Tue 12/29/2026  9:20:00.000 PM $
+    % $Revision: 0.5 $  $Date: Tue 12/29/2026  9:18:34.673 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA

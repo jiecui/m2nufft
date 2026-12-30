@@ -32,10 +32,12 @@ function t = get_time_points(this, num_points, method, options)
     %
     % Note:
     %   DRS         - Deterministic Regular Sampling
-    %   DAS         - Deterministic Arithmetic Sampling
+    %   DAS         - Deterministic Arithmetic Sampling from TimeStart to TimeEnd
     %   RJS         - Random Jittered Sampling
     %   RBUS        - Random Bernoulli Unit Sampling
-    %   RBFS        - Random Bernoulli Fractional Sampling
+    %   RBFS        - Random Bernoulli Fractional Sampling: a finer regular grid
+    %                 from TimeStart to TimeEnd with points missing at random, so
+    %                 that about num_points remain
     %   RPS         - Random Poisson Sampling
     %   RUS         - Random Uniform Sampling
     %   TB1         - Regular sampling (DRS) at the Nyquist rate (sampling
@@ -55,7 +57,7 @@ function t = get_time_points(this, num_points, method, options)
     % See also .
 
     % Copyright 2023-2026 Richard J. Cui. Created: Wed 12/13/2023 10:57:11.432 PM
-    % $Revision: 0.5 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
+    % $Revision: 0.6 $  $Date: Tue 12/29/2026  9:40:46.644 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -118,7 +120,8 @@ function t = get_time_points(this, num_points, method, options)
             a = 2 / (1 + ctrl_r);
             b = a * (ctrl_r - 1) / (num_points - 2);
             n = 1:num_points;
-            t = t_start + a * (n - 1) + b * (n - 1) .* (n - 2) / 2;
+            scale = (t_end - t_start) / (num_points - 1); % average interval
+            t = t_start + scale * a * (n - 1) + scale * b * (n - 1) .* (n - 2) / 2;
         case "RJS"
             t = this.get_time_points(num_points, "DRS", TimeStart = t_start, ...
                 TimeEnd = t_end);
@@ -137,11 +140,11 @@ function t = get_time_points(this, num_points, method, options)
 
             t(isnan(t)) = []; % remove nan values
         case "RBFS"
+            assert(ctrl_p < 1, 'RBFS requires ControlProbability < 1')
             n1 = round(.5 + num_points / (1 - ctrl_p));
-            tau = num_points / n1;
-            t = tau * linspace(t_start, t_end, num_points);
+            t = linspace(t_start, t_end, n1);
 
-            for k = 2:num_points
+            for k = 2:n1
 
                 if rand(s, 1) < ctrl_p
                     t(k) = nan;

@@ -16,7 +16,7 @@ function domin_ev = sel_dominant_eig(this, options)
     % See also .
 
     % Richard J. Cui. Created: Mon 12/18/2023 12:39:55.293 PM
-    % $Revision: 0.8 $  $Date: Tue 12/29/2026  8:45:00.000 PM $
+    % $Revision: 1.0 $  $Date: Tue 12/29/2026 10:34:19.182 PM $
     %
     % Mayo Clinic Foundation
     % Rochester, MN 55901, USA
@@ -68,6 +68,13 @@ function domin_ev = sel_dominant_eig(this, options)
     assert(numel(unique(t)) == numel(t), 'MTNUSP:BronezGPSS:duplicateTimes', ...
     'Time points must be distinct; merge or remove duplicate samples.')
 
+    if isscalar(max_fw)
+        max_fw = repmat(max_fw, size(A, 1), 1);
+    end % if
+
+    assert(numel(max_fw) == size(A, 1), 'MTNUSP:BronezGPSS:MaxHalfWidth', ...
+    'MaxHalfWidth must be a scalar or have one value per analysis band.')
+
     c = parcluster('local');
 
     if do_par
@@ -101,10 +108,14 @@ function domin_ev = sel_dominant_eig(this, options)
                 [lambda_k, V_k, fw_k] = auto_domi_eigs(this, t, fc_k, fw_k, RB, l_factor);
             case "adaptive"
                 [lambda_k, V_k, fw_k] = adaptive_domi_eigs(this, t, fc_k, fw_k, ...
-                    max_fw, dt_fw, RB, l_factor, num_tapers);
+                    max_fw(k), dt_fw, RB, l_factor, num_tapers);
             case "leakage"
                 [lambda_k, V_k, fw_k] = leakage_domi_eigs(this, t, fc_k, fw_k, RB, l_factor);
         end % switch
+
+        if isempty(V_k)
+            fprintf("No dominant eig found for band centered at %.2f!\n", fc_k);
+        end % if
 
         % deal with MATLAB numerical issue
         lambda_k(abs(lambda_k) > 1) = 1;
@@ -122,6 +133,7 @@ function domin_ev = sel_dominant_eig(this, options)
     end % for k
 
     this.SelectedDomainEigenvectors = domin_ev;
+    this.EigSettings = this.eig_settings();
 
 end % function cal_generalized_eig
 
@@ -192,10 +204,9 @@ function [d_lambda, d_V, d_fw] = adaptive_domi_eigs(this, t, fc, fw0, max_fw, dt
         % normalize eigenvectors
         d_V = normalize_eigenvectors(V, RB, d_fw);
     else
-        d_fw = [];
+        d_fw = fw0;
         d_lambda = [];
         d_V = [];
-        fprintf("No dominant eig found for band centered at %.2f!\n", fc);
     end % if
 
 end % function
@@ -276,7 +287,7 @@ function [d_lambda, d_V, K] = find_dominant_eigenvectors(this, lambda, V, method
             if l_factor < 1
                 idx = lambda >= lambda(1) * (1 - l_factor);
             else
-                idx = 1:round(l_factor);
+                idx = 1:min(round(l_factor), numel(lambda)); % only N eigenvectors exist
             end % if
 
         case 'leakage'

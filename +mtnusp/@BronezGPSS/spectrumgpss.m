@@ -16,7 +16,7 @@ function [pxx, px] = spectrumgpss(this)
     % See also .
 
     % Richard J. Cui. Created: Fri 12/22/2023  5:46:06.170 PM
-    % $Revision: 0.4 $  $Date: Sun 06/23/2024 10:39:27.108 PM $
+    % $Revision: 0.5 $  $Date: Tue 12/29/2026  9:37:04.782 PM $
     %
     % Mayo Clinic Foundation
     % Rochester, MN 55901, USA
@@ -33,16 +33,8 @@ function [pxx, px] = spectrumgpss(this)
     % ======================================================================
     % main
     % ======================================================================
-    % select dominant eigs
-    % --------------------
-    d_ev = this.SelectedDomainEigenvectors;
-
-    if isempty(d_ev)
-        this.sel_dominant_eig();
-    end % if
-
-    % estmate the integrated power
-    % ----------------------------
+    % estmate the integrated power (selects the dominant eigs if needed)
+    % ------------------------------------------------------------------
     px = this.est_int_spectrum();
 
     % convert to power density

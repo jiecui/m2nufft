@@ -17,7 +17,7 @@ function R = gpssmat(fc, fw, t)
     % See also .
 
     % 2023-2026 Richard J. Cui. Created: Tue 12/12/2023  5:46:36.143 PM
-    % $Revision: 0.5 $  $Date: Tue 12/29/2026  8:45:00.000 PM $
+    % $Revision: 0.5 $  $Date: Tue 12/29/2026  8:39:36.873 PM $
     %
     % Mayo Clinic Foundation
     % Rochester, MN 55901, USA

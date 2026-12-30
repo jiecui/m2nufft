@@ -20,8 +20,8 @@ function num_workers = num_parallel_workers(do_par)
     %
     % See also parfor, parpool.
 
-    % Copyright 2026 Richard J. Cui. Created: Tue 12/29/2026  8:15:00.000 PM
-    % $Revision: 0.1 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
+    % Copyright 2026 Richard J. Cui. Created: Tue 12/29/2026  8:12:36.384 PM
+    % $Revision: 0.1 $  $Date: Tue 12/29/2026  8:12:36.384 PM $
     %
     % Mayo Clinic Foundation
     % Rochester, MN 55901, USA

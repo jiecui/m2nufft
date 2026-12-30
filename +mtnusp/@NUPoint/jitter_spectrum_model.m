@@ -21,7 +21,7 @@ function [S, f, phi_square] = jitter_spectrum_model(len, lambda, sigma, Fs, opti
     % See also .
 
     % Copyright 2024 Richard J. Cui. Created: Tue 02/13/2024  1:24:54.548 PM
-    % $Revision: 0.2 $  $Date: Tue 12/29/2026  8:45:00.000 PM $
+    % $Revision: 0.3 $  $Date: Tue 12/29/2026  9:37:04.786 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -80,7 +80,9 @@ function [S, f, phi_square] = jitter_spectrum_model(len, lambda, sigma, Fs, opti
     % spectrum of regular grid
     % ------------------------
     S_N = zeros(1, length(f));
-    S_N(ismember(f, lambda:lambda:fmax)) = mz; % TODO: need to make it clear
+    h = f / lambda; % harmonic number, an integer up to rounding error
+    is_line = h > .5 & abs(h - round(h)) < 1e-6 & h < fmax / lambda + 1e-6;
+    S_N(is_line) = mz; % TODO: need to make it clear
 
     % characteristic function power of jittering function
     phi_square = phi2(f);

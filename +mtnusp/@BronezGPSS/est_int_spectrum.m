@@ -10,13 +10,15 @@ function Px = est_int_spectrum(this, domin_ev, x)
     % Example:
     %
     % Note:
+    %   The dominant eigenvectors are selected if they do not exist yet or if
+    %   the settings have changed. IntPower is NaN for a band without any.
     %
     % References:
     %
     % See also BronezGPSS.cal_generalized_eig.
 
     % Richard J. Cui. Created: Mon 12/18/2023  4:16:23.634 PM
-    % $Revision: 0.6 $  $Date: Sun 06/23/2024 10:39:27.108 PM $
+    % $Revision: 0.7 $  $Date: Tue 12/29/2026  9:37:04.781 PM $
     %
     % Mayo Clinic Foundation
     % Rochester, MN 55901, USA
@@ -40,6 +42,12 @@ function Px = est_int_spectrum(this, domin_ev, x)
     % get domain eigenvectors
     % -----------------------
     if isempty(domin_ev)
+        outdated = ~isempty(this.EigSettings) && ~isequaln(this.EigSettings, this.eig_settings());
+
+        if isempty(this.SelectedDomainEigenvectors) || outdated
+            this.sel_dominant_eig();
+        end % if
+
         domin_ev = this.SelectedDomainEigenvectors;
     end % if
 
@@ -67,10 +75,6 @@ function Px = est_int_spectrum(this, domin_ev, x)
             pb.print(k, num_bands);
         end % if
 
-        if isempty(domin_ev(k).Eigenvectors)
-            continue;
-        end % if
-
         % get the analysis band
         fc_k = domin_ev(k).CenterFrequency;
         fw_k = domin_ev(k).BandHalfWidth;
@@ -79,6 +83,11 @@ function Px = est_int_spectrum(this, domin_ev, x)
         Px.BandCenter_Hz(k) = fc_k;
         Px.Lower_Hz(k) = lb_k;
         Px.Upper_Hz(k) = ub_k;
+
+        if isempty(domin_ev(k).Eigenvectors)
+            Px.IntPower(k) = nan;
+            continue;
+        end % if
 
         % get the domain eigenvectors
         V_k = domin_ev(k).Eigenvectors;

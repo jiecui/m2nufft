@@ -33,7 +33,7 @@ function [Fval, A, f, sig, sd] = nuftest(this, x, t, options)
     % See also ftestc (chronux).
 
     % 2022-2026 Richard J. Cui. Created: Sun 06/19/2022  5:00:37.191 PM
-    % $Revision: 0.9 $  $Date: Tue 12/29/2026  9:20:00.000 PM $
+    % $Revision: 1.0 $  $Date: Tue 12/29/2026 10:34:19.161 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -121,7 +121,7 @@ function [Fval, A, f, sig, sd] = nuftest(this, x, t, options)
     den = reshape(sum(abs(J - Jhat) .^ 2, 2), Nf, C); % denominator for F-statistic
     Fval = num ./ den; % F-statisitic
     sig = finv(1 - options.PValue, 2, 2 * K - 2); % F-distribution (1-p) percential
-    var = den ./ (K * H0sq); % variance of amplitude
+    var = den ./ ((K - 1) * H0sq); % variance of amplitude (unbiased; ftestc of Chronux divides by K)
     sd = sqrt(var); % standard deviation of amplitude
 
 end % function nuftest

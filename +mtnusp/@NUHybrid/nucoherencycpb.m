@@ -23,7 +23,7 @@ function [C, phi, S12, S1, S2, f, zerosp, confC, phistd, Cerr] = nucoherencycpb(
     % See also .
 
     % 2022-2026 Richard J. Cui. Created: Wed 07/06/2022 10:31:30.356 PM
-    % $Revision: 0.5 $  $Date: Tue 12/29/2026  9:20:00.000 PM $
+    % $Revision: 0.7 $  $Date: Tue 12/29/2026 10:43:12.601 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -145,7 +145,8 @@ function [C, phi, S12, S1, S2, f, zerosp, confC, phistd, Cerr] = nucoherencycpb(
     tapers_t = tapers_t ./ vecnorm(tapers_t);
 
     % * Fourier transform of nonuniformly sampled continous signal
-    J1 = this.mtnufft(x, t, QuerryFrequencies = fvec, Tapers = tapers_t);
+    % (L2Norm because tapers_t have unit L2 norm)
+    J1 = this.mtnufft(x, t, QuerryFrequencies = fvec, Tapers = tapers_t, NormMethod = "L2Norm");
 
     % * FFT of nonuniformly binned point process
     pb = mtnusp.NUPointbinned();
@@ -155,14 +156,15 @@ function [C, phi, S12, S1, S2, f, zerosp, confC, phistd, Cerr] = nucoherencycpb(
     zerosp(Npt == 0) = true; % set the channles/trials where no points were found to be TRUE
 
     % * power spectra
-    S1 = squeeze(mean(conj(J1) .* J1, 2));
-    S2 = squeeze(mean(conj(J2) .* J2, 2));
-    S12 = squeeze(mean(conj(J1) .* J2, 2));
+    % (reshape, not squeeze, which would turn 1 x 1 x Ch into a column)
+    S1 = reshape(mean(conj(J1) .* J1, 2), [], Ch); % frequencies x channels
+    S2 = reshape(mean(conj(J2) .* J2, 2), [], Ch);
+    S12 = reshape(mean(conj(J1) .* J2, 2), [], Ch);
 
     if trialave == true
-        S1 = squeeze(mean(S1, 2));
-        S2 = squeeze(mean(S2, 2));
-        S12 = squeeze(mean(S12, 2));
+        S1 = mean(S1, 2);
+        S2 = mean(S2, 2);
+        S12 = mean(S12, 2);
     end
 
     % * coherency
@@ -180,20 +182,26 @@ function [C, phi, S12, S1, S2, f, zerosp, confC, phistd, Cerr] = nucoherencycpb(
         return
     end % if
 
+    C_err = C;
+
+    if err(1) == 1 && isrow(C)
+        C_err = C(:); % coherr needs a column for theoretical errors at a single frequency
+    end % if
+
     if nargout >= 10
 
         if fscorr == true
-            [confC, phistd, Cerr] = coherr(C, J1, J2, err, trialave, [], Npt);
+            [confC, phistd, Cerr] = coherr(C_err, J1, J2, err, trialave, [], Npt);
         else
-            [confC, phistd, Cerr] = coherr(C, J1, J2, err, trialave);
+            [confC, phistd, Cerr] = coherr(C_err, J1, J2, err, trialave);
         end
 
     elseif nargout >= 8
 
         if fscorr == true
-            [confC, phistd] = coherr(C, J1, J2, err, trialave, [], Npt);
+            [confC, phistd] = coherr(C_err, J1, J2, err, trialave, [], Npt);
         else
-            [confC, phistd] = coherr(C, J1, J2, err, trialave);
+            [confC, phistd] = coherr(C_err, J1, J2, err, trialave);
         end
 
     end

@@ -5,6 +5,7 @@
 co = colororder;
 ver_bose = true; % show more detials
 do_par = true; % do parallel computation
+num_parallel_workers(do_par); % open a process pool; dpss cannot run on the default thread pool
 
 % * interval of extracting the signal
 num_bands = 240; % number of analysis bands
@@ -13,9 +14,6 @@ intv = [150, 160]; % [start, end] in days
 fs = 24; % desired sampling frequency (cycles/day)
 fc_min = 0;
 fc_max = fs / 2; % maximum frequency of interest
-
-% * number of Raleigh frequency
-Nr = fs * diff(intv);
 
 % * multitaper parameters
 TW = 3.5; % time-bandwidth product
@@ -165,7 +163,7 @@ Fval_u = ftestc(yc, params);
 
 p1 = 0.01;
 p2 = 0.001;
-rot = 1 / Nr; % rule of thumb (rot)
+rot = 1 / length(yc); % rule of thumb (rot): 1 / number of samples
 sig1_u = finv(1 - p1, 2, 2 * K - 2); % F-inverse cumulative distribution
 sig2_u = finv(1 - p2, 2, 2 * K - 2);
 sig_rot_u = finv(1 - rot, 2, 2 * K - 2);
@@ -244,7 +242,7 @@ Fval = nus.nuftest(QuerryFrequencies = fc, ...
 
 p1 = 0.01;
 p2 = 0.001;
-rot = 1 / Nr; % rule of thumb (rot)
+rot = 1 / N; % rule of thumb (rot): 1 / number of samples
 sig1 = finv(1 - p1, 2, 2 * K - 2); % F-inverse cumulative distribution
 sig2 = finv(1 - p2, 2, 2 * K - 2);
 sig_rot = finv(1 - rot, 2, 2 * K - 2);
@@ -367,7 +365,7 @@ title('F-test and MTNUFFT of nonuniformly sampled signal')
 
 %% 2024-2026 Richard J. Cui
 % Created: Mon 07/01/2024 12:28:10.331 PM
-% Revision: 0.2  Date: Tue 12/29/2026  8:15:00.000 PM
+% Revision: 0.4  Date: Tue 12/29/2026 10:34:19.177 PM
 %
 % Rocky Creek Dr. NE
 % Rochester, MN 55906, USA

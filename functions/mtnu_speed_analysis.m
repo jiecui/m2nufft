@@ -16,7 +16,7 @@ function s_table = mtnu_speed_analysis(rng_seed, options)
     % See also .
 
     % Copyright 2024-2026 Richard J. Cui. Created: Mon 07/08/2024 16:57:45.065 PM
-    % $Revision: 0.4 $  $Date: Tue 12/29/2026  8:45:00.000 PM $
+    % $Revision: 0.4 $  $Date: Tue 12/29/2026  8:39:36.879 PM $
     %
     % Mayo Clinic Foundation
     % Rochester, MN 55902, USA

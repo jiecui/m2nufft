@@ -19,6 +19,8 @@ function [pxx, f, x, t] = pmtlomb(this, x, t, options)
     %   repeat the choice).
     %   The outputs x and t are the merged ones.
     %
+    %   The periodogram is undefined at frequency 0 and NaN is returned there.
+    %
     % References:
     %
     %   Babu, P., & Stoica, P. (2010). Spectral analysis of nonuniformly
@@ -32,7 +34,7 @@ function [pxx, f, x, t] = pmtlomb(this, x, t, options)
     % See also .
 
     % 2022-2026 Richard J. Cui. Created: Sun 04/03/2022  2:00:53.607 AM
-    % $Revision: 1.0 $  $Date: Tue 12/29/2026  9:20:00.000 PM $
+    % $Revision: 1.1 $  $Date: Tue 12/29/2026 10:34:19.178 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -173,6 +175,8 @@ function [pxx, f, x, t] = pmtlomb(this, x, t, options)
     if isreal(x) == true
         pxx = pxx / 2; % for real signal only half of the power is in the positive frequencies
     end % if
+
+    pxx(f == 0, :, :) = nan; % plomb returns 0
 
 end % function pmtlomb
 

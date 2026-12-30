@@ -22,8 +22,8 @@ function L = band_noise_factor(t, fmin, fmax)
     %
     % See also mtnusp.BronezGPSS.gpssmat.
 
-    % Copyright 2026 Richard J. Cui. Created: Tue 12/29/2026  8:45:00.000 PM
-    % $Revision: 0.1 $  $Date: Tue 12/29/2026  8:45:00.000 PM $
+    % Copyright 2026 Richard J. Cui. Created: Tue 12/29/2026  8:39:36.107 PM
+    % $Revision: 0.1 $  $Date: Tue 12/29/2026  8:39:36.107 PM $
     %
     % Mayo Clinic Foundation
     % Rochester, MN 55901, USA

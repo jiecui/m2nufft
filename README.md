@@ -29,6 +29,19 @@ __M<sup>2</sup>NuFFT__ is a computationally efficient suboptimal power spectrum 
    * `plot_error_analysis` (uses `plot_mean_error`), and therefore the error analysis script
    * `Verbose = true` in the Bronez GPSS estimator (uses `CmdLineProgressBar`), as in the impedance example
 
+## Duplicate and Missing Samples
+
+Samples that share a time stamp are merged before the analysis. Set `DuplicateTimes` to choose how:
+
+```matlab
+nus = mtnusp.NUContinuous(x, t);
+[F, A, f] = nus.nuftest(TimeHalfbandwidth = 4); % "average" (default): mean of the samples
+rng(1) % makes the random choice repeatable
+[F, A, f] = nus.nuftest(TimeHalfbandwidth = 4, DuplicateTimes = "random"); % one of the samples
+```
+
+The option works for all spectrum, F-test and coherency methods, and for the `BronezGPSS` constructor. Samples that contain NaN are omitted with a warning.
+
 ## Build and Test
 
 Run the regression tests from the repository root:
@@ -57,4 +70,4 @@ The analysis scripts are:
 
 ## References
 
-* __J. Cui__, B. H. Brinkmann, G. A. Worrell, _A fast multitaper power spectrum estimation in nonuniformly sampled time series_, Digital Signal Processing, [Dec 18:105834](https://www.sciencedirect.com/science/article/abs/pii/S1051200425008504), 2025, [[arXiv, 5704101]](https://arxiv.org/abs/2407.01943), 2025 [[PDF]](./docs/m2nufft_arxiv_v4.pdf).
+* __J. Cui__, B. H. Brinkmann, G. A. Worrell, _A fast multitaper power spectrum estimation in nonuniformly sampled time series_, Digital Signal Processing, [Dec 18:105834](https://www.sciencedirect.com/science/article/abs/pii/S1051200425008504), 2025, [[arXiv, 2407.01943]](https://arxiv.org/abs/2407.01943), 2025 [[PDF]](./docs/m2nufft_arxiv_v4.pdf).

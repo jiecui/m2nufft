@@ -7,11 +7,11 @@ function tests = test_m2nufft
     %
     % Note:
     %   Needs the Signal Processing, Statistics and Parallel Computing
-    %   toolboxes. No parallel pool is opened. The jitter model test also needs
-    %   Chronux and is skipped without it.
+    %   toolboxes. No parallel pool is opened. Tests that need Chronux or
+    %   proj_util are skipped without them.
 
-    % Copyright 2026 Richard J. Cui. Created: Tue 12/29/2026  8:15:00.000 PM
-    % $Revision: 0.3 $  $Date: Tue 12/29/2026  9:20:00.000 PM $
+    % Copyright 2026 Richard J. Cui. Created: Tue 12/29/2026  8:17:16.072 PM
+    % $Revision: 0.6 $  $Date: Tue 12/29/2026 10:43:12.617 PM $
     %
     % Mayo Clinic Foundation
     % Rochester, MN 55901, USA
@@ -61,9 +61,35 @@ function testFtestUsesInterpolatedTapers(testCase)
         RelTol = 1e-10)
 end % function
 
+function testFtestAmplitudeStandardDeviation(testCase)
+    [~, t] = jittered_signal(64);
+    x = randn(RandStream('mt19937ar', 'Seed', 8), 64, 4000); % white noise, no line
+
+    [~, A, ~, ~, sd] = mtnusp.NUContinuous(x, t).nuftest( ...
+        TimeHalfbandwidth = 4, QuerryFrequencies = [.2, .25, .3]);
+
+    verifyEqual(testCase, mean(sd .^ 2, 'all'), mean(abs(A) .^ 2, 'all'), RelTol = 0.04)
+end % function
+
 % ==========================================================================
 % spectrum
 % ==========================================================================
+function testSpectrumDefaultsToBGNorm(testCase)
+    % band-limited noise of unit density at irregular times
+    stream = RandStream('mt19937ar', 'Seed', 4);
+    t = sort(64 * rand(stream, 1, 64));
+    [V, d] = eig(mtnusp.BronezGPSS.gpssmat(0, .5, t), 'vector');
+    x = V .* sqrt(max(d, 0))' * randn(stream, 64, 2000);
+    nus = mtnusp.NUContinuous(x, t);
+    args = {'QuerryFrequencies', linspace(.1, .4, 7), 'TimeHalfbandwidth', 4, 'MaxFrequency', .5};
+
+    S = nus.mtnuspectrum(args{:});
+
+    verifyEqual(testCase, S, nus.mtnuspectrum(args{:}, 'NormMethod', "BGNorm"))
+    verifyEqual(testCase, nus.mtnufft(args{:}), nus.mtnufft(args{:}, 'NormMethod', "BGNorm"))
+    verifyEqual(testCase, mean(S, 'all'), 1, AbsTol = 0.2)
+end % function
+
 function testSpectrumUsesGivenSignalAndTimes(testCase)
     [x, t] = jittered_signal(64);
     x2 = flipud(x) * 10;
@@ -92,7 +118,7 @@ function testBGNormOfLongSignalMatchesGpssMatrix(testCase)
     nus = mtnusp.NUContinuous(x, t);
 
     % 2 * fw / (w' * R * w) normalization, computed with the matrix
-    [~, ~, w] = nus.mtnufft(args{:});
+    [~, ~, w] = nus.mtnufft(args{:}, 'NormMethod', "L2Norm");
     R = mtnusp.BronezGPSS.gpssmat(0, 3, t);
     J = nufft(x .* w ./ sqrt(sum(w .* (R * w), 1)), t, fq);
 
@@ -207,6 +233,63 @@ function testSampleOrderDoesNotMatter(testCase)
     verifyEqual(testCase, C_shuffled, C, AbsTol = 1e-8)
 end % function
 
+function testMissingSamplesAreOmitted(testCase)
+    [x, t] = jittered_signal(64);
+    x = [x, flipud(x)];
+    x(7, 2) = nan;
+    t(20) = nan;
+    t(31) = t(30); % and one duplicate
+    keep = setdiff(1:64, [7, 20]);
+    args = {'QuerryFrequencies', linspace(.05, .45, 9), 'Tapers'};
+    tapers = (1:64)' .^ [0, 1];
+
+    S = verifyWarning(testCase, @() mtnusp.NUContinuous(x, t).mtnuspectrum(args{:}, tapers), ...
+    'MTNUSP:missingSamples');
+
+    verifyEqual(testCase, S, mtnusp.NUContinuous(x(keep, :), t(keep)).mtnuspectrum(args{:}, tapers(keep, :)))
+    verifyTrue(testCase, all(isfinite(S), 'all'))
+end % function
+
+function testSingleFrequencyKeepsShape(testCase)
+    [x, t] = jittered_signal(64);
+    x = [x, flipud(x), x .^ 2];
+    y = double(x > 0);
+    nus = mtnusp.NUContinuous(x, t);
+    hybrid = mtnusp.NUHybrid(x, t);
+    one = {'QuerryFrequencies', .2, 'TimeHalfbandwidth', 4};
+    two = {'QuerryFrequencies', [.2, .3], 'TimeHalfbandwidth', 4};
+
+    S = nus.mtnuspectrum(two{:});
+    verifyEqual(testCase, nus.mtnuspectrum(one{:}), S(1, :), RelTol = 1e-10)
+
+    for average = [false, true]
+        C = hybrid.nucoherencycpb(y, two{:}, 'TrialAverage', average);
+        verifyEqual(testCase, hybrid.nucoherencycpb(y, one{:}, 'TrialAverage', average), C(1, :), RelTol = 1e-10)
+    end % for
+
+end % function
+
+function testSingleFrequencyCoherencyErrors(testCase)
+    assumeNotEmpty(testCase, which('coherr'), 'Chronux is not on the path')
+    [x, t] = jittered_signal(64);
+    x = [x, flipud(x), x .^ 2];
+    y = double(x > 0);
+    hybrid = mtnusp.NUHybrid(x, t);
+
+    for error_type = [1, 2]
+
+        for average = [false, true]
+            args = {'TimeHalfbandwidth', 4, 'ErrorType', [error_type, .05], 'TrialAverage', average};
+            [~, ~, ~, ~, ~, ~, ~, conf1, std1] = hybrid.nucoherencycpb(y, args{:}, 'QuerryFrequencies', .2);
+            [~, ~, ~, ~, ~, ~, ~, conf2, std2] = hybrid.nucoherencycpb(y, args{:}, 'QuerryFrequencies', [.2, .3]);
+            verifyEqual(testCase, conf1, conf2, RelTol = 1e-10)
+            verifyEqual(testCase, std1, std2(1, :), RelTol = 1e-10)
+        end % for
+
+    end % for
+
+end % function
+
 % ==========================================================================
 % Lomb-Scargle
 % ==========================================================================
@@ -226,6 +309,10 @@ function testLombScargle(testCase)
     p1 = nus.pmtlomb(TimeHalfbandwidth = 4, InputFrequencies = fq(5));
     verifyEqual(testCase, p1, p(5, :), RelTol = 1e-10)
 
+    p0 = nus.pmtlomb(TimeHalfbandwidth = 4, InputFrequencies = [0, fq]);
+    verifyTrue(testCase, all(isnan(p0(1, :))))
+    verifyEqual(testCase, p0(2:end, :), p, RelTol = 1e-10)
+
     [~, f] = nus.pmtlomb(TimeHalfbandwidth = 4);
     avg_nyquist = (numel(t) - 1) / (2 * (t(end) - t(1)));
     verifyEqual(testCase, f(end), avg_nyquist, RelTol = 0.05)
@@ -244,6 +331,17 @@ function testSeededSamplingRepeats(testCase)
         verifyEqual(testCase, bg.get_time_points(args{:}), t1, method)
     end % for
 
+end % function
+
+function testSamplingSchemesCoverTheInterval(testCase)
+    bg = mtnusp.BronezGPSS();
+
+    t = bg.get_time_points(50, "DAS", TimeStart = 2, TimeEnd = 10);
+    verifyEqual(testCase, t([1, end]), [2, 10], AbsTol = 1e-12)
+
+    t = bg.get_time_points(1000, "RBFS", TimeStart = 10, TimeEnd = 110);
+    verifyEqual(testCase, numel(t), 1000, AbsTol = 120) % 5 sigma
+    verifyEqual(testCase, t([1, end]), [10, 110], AbsTol = 1)
 end % function
 
 function testErrorAnalysisIndependentOfOrder(testCase)
@@ -297,6 +395,61 @@ function testLeakageAndAdaptiveSelection(testCase)
     verifyError(testCase, @() bg.spectrumgpss(), 'MTNUSP:BronezGPSS:duplicateTimes')
 end % function
 
+function testBronezFollowsChangedSettings(testCase)
+    [x, t] = jittered_signal(40);
+    % narrow band: "adaptive" has to widen it, "leakage" finds nothing
+    base = {'AnalysisBand', [.2, .02], 'LambdaFactor', -30, 'SelectionMethod', "adaptive"};
+    changes = {'AnalysisBand', [.35, .02]; 'SignalBand', [0, .6]; 'LambdaFactor', -10; ...
+                   'SelectionMethod', "leakage"; 'NumTapers', [2, 3]; 'TimePoints', 1.1 * t(:); ...
+                   'MaxFrequency', 0.6};
+
+    for k = 1:size(changes, 1)
+        bg = mtnusp.BronezGPSS(t, x, base{:});
+        before = bg.spectrumgpss();
+        bg.(changes{k, 1}) = changes{k, 2};
+        after = bg.spectrumgpss();
+        bg.SelectedDomainEigenvectors = struct([]); % forces a new selection
+        verifyEqual(testCase, after, bg.spectrumgpss(), changes{k, 1})
+        verifyNotEqual(testCase, after, before, changes{k, 1})
+    end % for
+
+end % function
+
+function testBronezBandOptions(testCase)
+    [x, t] = jittered_signal(40);
+    args = {'AnalysisBand', [.2, .05; .3, .005], 'LambdaFactor', -30, 'SelectionMethod', "adaptive"};
+
+    % one maximum half-width per band; the second band is too narrow to use
+    [pxx, px] = mtnusp.BronezGPSS(t, x, args{:}, 'MaxHalfWidth', [.2; .006]).spectrumgpss();
+    verifyTrue(testCase, isfinite(pxx(1)) && isnan(pxx(2)))
+    verifyEqual(testCase, px.BandCenter_Hz, [.2; .3])
+
+    bg = mtnusp.BronezGPSS(t, x, 'NumTapers', [1, 200]);
+    verifyEqual(testCase, bg.NumTapers, [1, 200])
+end % function
+
+function testBronezMaxFrequencySetsSignalBand(testCase)
+    [x, t] = jittered_signal(40);
+
+    bg = mtnusp.BronezGPSS(t, x);
+    verifyEqual(testCase, bg.SignalBand, [0, .5])
+    bg = mtnusp.BronezGPSS(t, x, MaxFrequency = 0.6);
+    verifyEqual(testCase, bg.SignalBand, [0, .6])
+    bg = mtnusp.BronezGPSS(t, x, SignalBand = [.1, .5]);
+    verifyEqual(testCase, bg.MaxFrequency, .6, AbsTol = 1e-12)
+    verifyError(testCase, @() mtnusp.BronezGPSS(t, x, SignalBand = [0, .5], MaxFrequency = .6), ...
+    'MTNUSP:BronezGPSS:SignalBand')
+end % function
+
+function testBronezAutoCountIsLimitedToSamples(testCase)
+    [x, t] = jittered_signal(20);
+    bg = mtnusp.BronezGPSS(t, x, AnalysisBand = [.2, .05], LambdaFactor = 50);
+
+    bg.spectrumgpss();
+
+    verifySize(testCase, bg.SelectedDomainEigenvectors.Eigenvectors, [20, 20])
+end % function
+
 function testTimePointsAreRequired(testCase)
     verifyError(testCase, @() mtnusp.BronezGPSS.gpssmat(0, .5), 'MATLAB:minrhs')
     pb = mtnusp.NUPointbinned();
@@ -320,6 +473,19 @@ function testCoherencyOfPointProcessWithItself(testCase)
     verifyEmpty(testCase, confC)
 end % function
 
+function testCoherencySignalPowerScale(testCase)
+    [x, t] = jittered_signal(64);
+    t = t / 2;
+    avg_dt = max(t) / 63;
+    args = {'QuerryFrequencies', linspace(.1, .9, 9), 'TimeHalfbandwidth', 4};
+
+    [~, ~, ~, S1] = mtnusp.NUHybrid(x, t).nucoherencycpb(double(x > 0), args{:});
+
+    % unit-norm tapers, i.e., without the 1 / avg_dt of the L2Norm spectrum
+    S = mtnusp.NUContinuous(x, t).mtnuspectrum(args{:}, 'NormMethod', "L2Norm");
+    verifyEqual(testCase, S1, S * avg_dt, RelTol = 1e-10)
+end % function
+
 function testConstantPointProcessHasNoPower(testCase)
     [~, t] = jittered_signal(64);
 
@@ -341,6 +507,15 @@ function testJitterModelIsGaussianCharacteristicFunction(testCase)
     verifyEqual(testCase, phi2, exp(- (2 * pi * sigma * f) .^ 2), RelTol = 1e-12)
 end % function
 
+function testJitterModelHasAllLines(testCase)
+    assumeNotEmpty(testCase, which('dpsschk'), 'Chronux is not on the path')
+    lambda = 0.3; % its multiples are not exact in floating point
+
+    [S, f] = mtnusp.NUPoint.jitter_spectrum_model(200, lambda, 0.001, 10);
+
+    verifyEqual(testCase, f(S > 2 * lambda), (1:16) * lambda, AbsTol = 1e-9)
+end % function
+
 % ==========================================================================
 % helper functions
 % ==========================================================================
@@ -351,6 +526,40 @@ function testResampleKeepsLine(testCase)
     [y, ty] = rs_nonuniform_sig(2 * tx(:) + 5, tx, 8);
 
     verifyEqual(testCase, y(:), 2 * ty(:) + 5, AbsTol = 1e-9)
+end % function
+
+function testResampleSortsTimes(testCase)
+    stream = RandStream('mt19937ar', 'Seed', 1);
+    tx = sort(10 * rand(stream, 1, 300));
+    x = [sin(tx(:)), cos(tx(:))];
+    p = randperm(stream, 300);
+
+    verifyEqual(testCase, rs_nonuniform_sig(x(p, :), tx(p), 8), rs_nonuniform_sig(x, tx, 8))
+end % function
+
+function testResampleFilter(testCase)
+    tx = sort(10 * rand(RandStream('mt19937ar', 'Seed', 1), 300, 1));
+    x = sin(tx);
+    b = fir1(20, .1);
+
+    [y, ~, b_used] = rs_nonuniform_sig(x, tx, 8, 0, 0, b);
+    verifyEqual(testCase, b_used, b)
+    verifyNotEqual(testCase, y, rs_nonuniform_sig(x, tx, 8))
+
+    [~, ~, b_auto] = rs_nonuniform_sig(x, tx, 8, UseLPFilter = true);
+    verifyEqual(testCase, mod(numel(b_auto), 2), 1)
+end % function
+
+function testErrorPlotOfOneScheme(testCase)
+    assumeNotEmpty(testCase, which('plot_mean_error'), 'proj_util is not on the path')
+    e = mtnu_error_analysis(42, NumTrials = 2, NumFreqPoints = 3, ...
+        DoParallel = false, TimePointsMethod = "Uniform");
+    testCase.addTeardown(@() close('all'))
+    close('all')
+
+    plot_error_analysis(e)
+
+    verifyNumElements(testCase, findobj('Type', 'figure'), 1)
 end % function
 
 function testSpeedPlotLabelsFollowTable(testCase)

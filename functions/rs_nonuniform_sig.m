@@ -25,7 +25,7 @@ function [y, ty, b] = rs_nonuniform_sig(x, tx, fs, p, q, b, options)
     % See also .
 
     % 2021-2026 Richard J. Cui. Created: Thu 12/23/2021 11:20:21.260 PM
-    % $Revision: 0.4 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
+    % $Revision: 0.6 $  $Date: Tue 12/29/2026 10:34:19.183 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -67,6 +67,14 @@ function [y, ty, b] = rs_nonuniform_sig(x, tx, fs, p, q, b, options)
 
     tx = tx(:);
 
+    if isvector(x)
+        x = x(:);
+    end % if
+
+    assert(size(x, 1) == numel(tx), 'rs_nonuniform_sig:length', 'x and tx must have the same length')
+    [tx, order] = sort(tx);
+    x = x(order, :);
+
     % set parameters
     % --------------
     % estimate sample average sample rate
@@ -95,31 +103,22 @@ function [y, ty, b] = rs_nonuniform_sig(x, tx, fs, p, q, b, options)
 
     % set LPF
     % -------
-    if use_lpf == true
+    % a given filter b is always used; UseLPFilter constructs one if b is empty
+    if use_lpf == true && isempty(b) == true
+        % ensure an odd length filter (fir1 returns n + 1 coefficients)
+        n = round(beta * max(p, q));
 
-        if isempty(b) == true
-            % ensure an odd length filter
-            n = round(beta * max(p, q));
-
-            if rem(n, 2) == 0
-                n = n + 1;
-            end % if
-
-            % use .25 of Nyquist range of desired sample rate
-            % construct LPF
-            b = p * fir1(n, cutoff_ratio / q);
+        if rem(n, 2) == 1
+            n = n + 1;
         end % if
 
-    else
-        b = [];
+        % use .25 of Nyquist range of desired sample rate
+        % construct LPF
+        b = p * fir1(n, cutoff_ratio / q);
     end % if
 
     % resample signals one by one
     % ---------------------------
-    if isvector(x)
-        x = x(:);
-    end % if
-
     num_signals = size(x, 2);
     y = [];
 

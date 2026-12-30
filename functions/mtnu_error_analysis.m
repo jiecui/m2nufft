@@ -16,7 +16,7 @@ function e_table = mtnu_error_analysis(rng_seed, options)
     % See also .
 
     % Copyright 2024-2026 Richard J. Cui. Created: Tue 07/02/2024 10:37:03.476 AM
-    % $Revision: 0.6 $  $Date: Tue 12/29/2026  8:45:00.000 PM $
+    % $Revision: 0.6 $  $Date: Tue 12/29/2026  8:39:36.878 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA

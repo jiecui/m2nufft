@@ -20,8 +20,8 @@ function [J, f, D] = mtnufft(this, x, t, options)
     %   'NumberTapers'      - number of tapers (ignored if Tapers is given)
     %                         Default: nan (use 2*TW-1)
     %   'NormMethod'        - normalization method
-    %                         'L2Norm'  - normalize taper to unit L2 norm (default)
-    %                         'BGNorm'  - normalize taper to be consistent with Bronez GPSS
+    %                         'BGNorm'  - normalize taper to be consistent with Bronez GPSS (default)
+    %                         'L2Norm'  - normalize taper to unit L2 norm
     %   'TimeHalfbandwidth' - TW = time x halfbandwidth
     %                         Default: 0 (use T x Halfbandwidth)
     %   'Tapers'            - tapers at the sampling instants, N x K
@@ -49,6 +49,8 @@ function [J, f, D] = mtnufft(this, x, t, options)
     %   nus = mtnusp.NUContinuous(x, t);
     %
     % Note:
+    %   Given Tapers are not normalized, so they must match NormMethod, e.g.,
+    %   the output D of a call with the same NormMethod and Halfbandwidth.
     %
     % References:
     %
@@ -63,7 +65,7 @@ function [J, f, D] = mtnufft(this, x, t, options)
     % See also .
 
     % 2022-2026 Richard J. Cui. Created: Sat 06/18/2022 10:27:31.613 PM
-    % $Revision: 1.7 $  $Date: Tue 12/29/2026  9:20:00.000 PM $
+    % $Revision: 1.8 $  $Date: Tue 12/29/2026 10:43:12.599 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -84,7 +86,7 @@ function [J, f, D] = mtnufft(this, x, t, options)
         options.MaxFrequency (1, 1) double = nan % maximum frequency of signal x (Hz) (nan: average Nyquist)
         options.NumberTapers (1, 1) double = nan % number of tapers
         options.NormMethod (1, 1) string ...
-            {mustBeMember(options.NormMethod, {'L2Norm', 'BGNorm'})} = 'L2Norm' % normalization method
+            {mustBeMember(options.NormMethod, {'L2Norm', 'BGNorm'})} = 'BGNorm' % normalization method
         options.TimeHalfbandwidth (1, 1) double = 0 % TW = time x halfbandwidth
         options.Tapers (:, :) double = double.empty(1, 0) % tapers to use for multitaper method
         options.QuerryFrequencies (1, :) double = double.empty(1, 0) % frequencies of evaluation

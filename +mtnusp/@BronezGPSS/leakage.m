@@ -16,7 +16,7 @@ function gamma = leakage(lambda)
     % See also .
 
     % Richard J. Cui. Created: Tue 12/19/2023  9:07:47.643 AM
-    % $Revision: 0.2 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
+    % $Revision: 0.2 $  $Date: Tue 12/29/2026  8:15:11.194 PM $
     %
     % Mayo Clinic Foundation
     % Rochester, MN 55901, USA

@@ -15,12 +15,14 @@ function [S, f, S_eig, x, t] = mtlsspectrum(this, x, t, options)
     %   repeat the choice).
     %   The outputs x and t are the merged ones.
     %
+    %   The spectrum is undefined at frequency 0 and NaN is returned there.
+    %
     % References:
     %
     % See also .
 
     % Copyright 2023-2026 Richard J. Cui. Created: Mon 12/25/2023 12:49:32.806 PM
-    % $Revision: 0.3 $  $Date: Tue 12/29/2026  9:20:00.000 PM $
+    % $Revision: 0.4 $  $Date: Tue 12/29/2026 10:34:19.180 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
