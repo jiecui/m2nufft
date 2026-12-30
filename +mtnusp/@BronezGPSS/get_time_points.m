@@ -54,8 +54,8 @@ function t = get_time_points(this, num_points, method, options)
     %
     % See also .
 
-    % Copyright 2023-2025 Richard J. Cui. Created: Wed 12/13/2023 10:57:11.432 PM
-    % $Revision: 0.4 $  $Date: Fri 08/29/2025 11:40:53.183 PM $
+    % Copyright 2023-2026 Richard J. Cui. Created: Wed 12/13/2023 10:57:11.432 PM
+    % $Revision: 0.5 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -122,7 +122,7 @@ function t = get_time_points(this, num_points, method, options)
         case "RJS"
             t = this.get_time_points(num_points, "DRS", TimeStart = t_start, ...
                 TimeEnd = t_end);
-            t = t + normrnd(jit_mu, jit_sigma, size(t));
+            t = t + jit_mu + jit_sigma * randn(s, size(t));
             t = sort(t);
         case "RBUS"
             t = linspace(t_start, t_end, num_points);
@@ -152,8 +152,7 @@ function t = get_time_points(this, num_points, method, options)
             t(isnan(t)) = []; % remove nan values
 
         case "RPS"
-            pd = makedist('Exponential', 'mu', mu);
-            t_intv = pd.random(1, max_num_points);
+            t_intv = -mu * log(rand(s, 1, max_num_points)); % exponential intervals
             t = cumsum([t_start, t_intv]);
             t = t(t <= t_end);
 
@@ -169,7 +168,7 @@ function t = get_time_points(this, num_points, method, options)
         case "TB2_RV"
             n = 1:60;
             t = n * 5/6;
-            t(randperm(60, 10)) = [];
+            t(randperm(s, 60, 10)) = [];
         case "TB3"
             t = this.get_time_points(num_points, "DAS", ...
                 TimeStart = t_start, ...
@@ -179,7 +178,7 @@ function t = get_time_points(this, num_points, method, options)
             t = this.get_time_points(num_points, "DAS", ...
                 TimeStart = t_start, ...
                 TimeEnd = t_end, ...
-                ControlProbability = rand(1) * (1 - 1 / num_points) + 1 / num_points);
+                ControlProbability = rand(s, 1) * (1 - 1 / num_points) + 1 / num_points);
         case "MD_2Hz"
             n = 1:60;
             t = n * 5/12;

@@ -238,7 +238,9 @@ title('MTNUFFT power spectrum of nonuniform signal')
 N = length(s);
 Fval = nus.nuftest(QuerryFrequencies = fc, ...
     TimeHalfbandwidth = TW, ...
-    NumberTapers = K);
+    NumberTapers = K, ...
+    Halfbandwidth = f_w, ...
+    MaxFrequency = fmax);
 
 p1 = 0.01;
 p2 = 0.001;
@@ -363,9 +365,9 @@ grid minor
 legend([h1, h2], {'BGFixed', 'MTNUFFT'})
 title('F-test and MTNUFFT of nonuniformly sampled signal')
 
-%% 2024 Richard J. Cui
+%% 2024-2026 Richard J. Cui
 % Created: Mon 07/01/2024 12:28:10.331 PM
-% Revision: 0.1  Date: Mon 07/01/2024 12:28:10.331 PM
+% Revision: 0.2  Date: Tue 12/29/2026  8:15:00.000 PM
 %
 % Rocky Creek Dr. NE
 % Rochester, MN 55906, USA

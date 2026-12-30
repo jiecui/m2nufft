@@ -15,8 +15,8 @@ function s_table = mtnu_speed_analysis(rng_seed, options)
     %
     % See also .
 
-    % Copyright 2024 Richard J. Cui. Created: Mon 07/08/2024 16:57:45.065 PM
-    % $Revision: 0.2 $  $Date: Wed 07/10/2024 00:29:30.896909 AM $
+    % Copyright 2024-2026 Richard J. Cui. Created: Mon 07/08/2024 16:57:45.065 PM
+    % $Revision: 0.3 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
     %
     % Mayo Clinic Foundation
     % Rochester, MN 55902, USA
@@ -115,12 +115,7 @@ function s_table = speed_ananlysis_tp(tp_method, rng_seed, num_points, num_trial
     end % if
 
     % * parallel computing
-    if do_par
-        c = parcluster('local');
-        num_workers = c.NumWorkers;
-    else
-        num_workers = 0;
-    end % if
+    num_workers = num_parallel_workers(do_par);
 
     % * sampling points of time instants
     bg = mtnusp.BronezGPSS();
@@ -141,6 +136,7 @@ function s_table = speed_ananlysis_tp(tp_method, rng_seed, num_points, num_trial
             t = bg.get_time_points(num_points, "RJS", ...
                 JitterMu = 0, ...
                 JitterSigma = 0.1, ...
+                Seed = rng_seed, ...
                 TimeStart = 1, ...
                 TimeEnd = num_points);
     end % switch
@@ -155,8 +151,6 @@ function s_table = speed_ananlysis_tp(tp_method, rng_seed, num_points, num_trial
 
     % error analysis by Monte Carlo simulation
     % ----------------------------------------
-    rng(rng_seed)
-
     % * process sample points
     RB = bg.gpssmat(fmin, fmax, t);
     L = chol(RB, 'lower');
@@ -171,8 +165,10 @@ function s_table = speed_ananlysis_tp(tp_method, rng_seed, num_points, num_trial
     tc_bgad = zeros(num_trials, 1); % time cost of BGAdaptive
 
     parfor (k = 1:num_trials, num_workers)
-        % generate samples
-        x_k = L * randn(num_points, 1) * gw_std; % zero mean with std gw_std
+        % generate samples; one substream per trial for reproducibility
+        stream_k = RandStream('mrg32k3a', 'Seed', rng_seed);
+        stream_k.Substream = k;
+        x_k = L * randn(stream_k, num_points, 1) * gw_std; % zero mean with std gw_std
         nus_k = mtnusp.NUContinuous(x_k, t - t(1));
 
         % * MTNUFFT

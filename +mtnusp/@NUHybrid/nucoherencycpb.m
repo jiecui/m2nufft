@@ -1,7 +1,8 @@
 function [C, phi, S12, S1, S2, f, zerosp, confC, phistd, Cerr] = nucoherencycpb(this, y, x, t, options)
-    % NUSPECTRUM.NUCOHERENCYCPB multitaper coherency between nonuniformly sampled continuous and binned point process
+    % NUHYBRID.NUCOHERENCYCPB multitaper coherency between nonuniformly sampled continuous and binned point process
     %
     % Syntax:
+    %   [C, phi, S12, S1, S2, f, zerosp] = nucoherencycpb(this, y, x, t, Name, Value)
     %
     % Input(s):
     %
@@ -16,8 +17,8 @@ function [C, phi, S12, S1, S2, f, zerosp, confC, phistd, Cerr] = nucoherencycpb(
     %
     % See also .
 
-    % Richard J. Cui. Created: Wed 07/06/2022 10:31:30.356 PM
-    % $Revision: 0.2 $  $Date: Thu 07/14/2022 11:17:36.027 PM $
+    % 2022-2026 Richard J. Cui. Created: Wed 07/06/2022 10:31:30.356 PM
+    % $Revision: 0.3 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -28,7 +29,7 @@ function [C, phi, S12, S1, S2, f, zerosp, confC, phistd, Cerr] = nucoherencycpb(
     % parse inputs
     % ======================================================================
     arguments
-        this (1, 1) NUSpectrum
+        this (1, 1) mtnusp.NUHybrid
         y (:, :) double % binned point process - samples x channels/trials
         x (:, :) double = [] % input nonuniform signal either vector or matrix - samples x channels/trials
         t (1, :) double = [] % time vector of nonuniformly sampling instants
@@ -46,6 +47,7 @@ function [C, phi, S12, S1, S2, f, zerosp, confC, phistd, Cerr] = nucoherencycpb(
         % [2 p] - Jackknife error bars;
         % [0 p] or 0 - no error bras
         % p     - p-value for estimation (e.g., 0.05)
+        options.Halfbandwidth (1, 1) double = .05 % half bandwidth, used if TimeHalfbandwidth is 0
     end % optional
 
     % ======================================================================
@@ -60,7 +62,7 @@ function [C, phi, S12, S1, S2, f, zerosp, confC, phistd, Cerr] = nucoherencycpb(
 
     if isempty(x)
         x = this.Signal;
-        assert(~isempty(x), 'NUSpectrum.nucoherencycpb: x is empty')
+        assert(~isempty(x), 'NUHybrid.nucoherencycpb: x is empty')
     end % if
 
     if isvector(x)
@@ -69,15 +71,15 @@ function [C, phi, S12, S1, S2, f, zerosp, confC, phistd, Cerr] = nucoherencycpb(
 
     if isempty(t)
         t = this.SamplingTimes;
-        assert(~isempty(t), 'NUSpectrum.nucoherencycpb: t is empty')
+        assert(~isempty(t), 'NUHybrid.nucoherencycpb: t is empty')
     end % if
 
     % normalize t
     t = t - t(1);
 
-    assert(size(x, 1) == numel(t), 'NUSpectrum.nucoherencycpb: x and t must have the same length')
-    assert(size(x, 1) == size(y, 1), 'NUSpectrum.nucoherencycpb: x and y must have the same number of samples')
-    assert(size(x, 2) == size(y, 2), 'NUSpectrum.nucoherencycpb: x and y must have the same number of trials/channels')
+    assert(size(x, 1) == numel(t), 'NUHybrid.nucoherencycpb: x and t must have the same length')
+    assert(size(x, 1) == size(y, 1), 'NUHybrid.nucoherencycpb: x and y must have the same number of samples')
+    assert(size(x, 2) == size(y, 2), 'NUHybrid.nucoherencycpb: x and y must have the same number of trials/channels')
 
     % * options
     TW = options.TimeHalfbandwidth;
@@ -104,7 +106,7 @@ function [C, phi, S12, S1, S2, f, zerosp, confC, phistd, Cerr] = nucoherencycpb(
 
     % * calculate uniform Slepian (DPSS)
     if TW == 0
-        TW = T;
+        TW = T * options.Halfbandwidth;
     end % if
 
     if isnan(num_taper)
@@ -114,23 +116,29 @@ function [C, phi, S12, S1, S2, f, zerosp, confC, phistd, Cerr] = nucoherencycpb(
     end % if
 
     if isempty(tapers)
+        assert(K >= 1, ...
+        'NUHybrid.nucoherencycpb: no taper; increase TimeHalfbandwidth or Halfbandwidth')
         tapers = dpss(N, TW, K);
     elseif isrow(tapers) == true
         tapers = tapers.';
     end % if
 
     assert(size(tapers, 1) == N, ...
-    'NUSpectrum.nucoherencycpb: Taper must have the same length as t')
+    'NUHybrid.nucoherencycpb: Taper must have the same length as t')
 
     % compute multitaper coherency of nonuniformly sampled and binned point process data
     % ----------------------------------------------------------------------------------
+    % * interpolate the tapers to the sampling instants, as mtnufftpb does
+    v = (0:N - 1) * avg_d_t;
+    tapers_t = interp1(v, tapers, t(:), 'spline');
+    tapers_t = tapers_t ./ vecnorm(tapers_t);
+
     % * Fourier transform of nonuniformly sampled continous signal
-    J1 = this.mtnufft(x, t, QuerryFrequencies = fvec, TimeHalfbandwidth = TW, ...
-    Tapers = tapers);
+    J1 = this.mtnufft(x, t, QuerryFrequencies = fvec, Tapers = tapers_t);
 
     % * FFT of nonuniformly binned point process
-    [J2, ~, ~, Npt] = this.mtnufftpb(y, QuerryFrequencies = fvec, TimeHalfbandwidth = TW, ...
-    Tapers = tapers);
+    pb = mtnusp.NUPointbinned();
+    [J2, ~, ~, Npt] = pb.mtnufftpb(y, t, QuerryFrequencies = fvec, Tapers = tapers);
 
     zerosp = zeros(1, Ch);
     zerosp(Npt == 0) = true; % set the channles/trials where no points were found to be TRUE
@@ -153,7 +161,7 @@ function [C, phi, S12, S1, S2, f, zerosp, confC, phistd, Cerr] = nucoherencycpb(
 
     % outpu
     % -----
-    if nargout == 10
+    if nargout >= 10
 
         if fscorr == true
             [confC, phistd, Cerr] = coherr(C, J1, J2, err, trialave, [], Npt);
@@ -161,7 +169,7 @@ function [C, phi, S12, S1, S2, f, zerosp, confC, phistd, Cerr] = nucoherencycpb(
             [confC, phistd, Cerr] = coherr(C, J1, J2, err, trialave);
         end
 
-    elseif nargout == 9
+    elseif nargout >= 8
 
         if fscorr == true
             [confC, phistd] = coherr(C, J1, J2, err, trialave, [], Npt);

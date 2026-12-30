@@ -22,8 +22,8 @@ function [J, f, Mpt, Npt] = mtnufftpb(this, y, t, options)
     %
     % See also .
 
-    % Richard J. Cui. Created: Mon 07/11/2022 11:22:09.279 PM
-    % $Revision: 0.2 $  $Date: Sun 07/17/2022  2:38:22.499 PM $
+    % 2022-2026 Richard J. Cui. Created: Mon 07/11/2022 11:22:09.279 PM
+    % $Revision: 0.3 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -36,14 +36,15 @@ function [J, f, Mpt, Npt] = mtnufftpb(this, y, t, options)
     arguments
         this (1, 1) mtnusp.NUPointbinned
         y (:, :) double % binned point process - samples x channels/trials
-        t (1, :) double = double.empty(1, 0) % time vector of sampling instants
+        t (1, :) double % time vector of sampling instants
     end % positional
 
     arguments
         options.TimeHalfbandwidth (1, 1) double = 0 % TW = time x halfbandwidth
         options.QuerryFrequencies (1, :) double = double.empty(1, 0) % frequencies of evaluation
-        options.Tapers (:, :) double = double.empty(1, 0) % tapers to use for multitaper method
+        options.Tapers (:, :) double = double.empty(1, 0) % tapers on the uniform grid (default: DPSS)
         options.NumberTapers (1, 1) double = nan % number of tapers
+        options.Halfbandwidth (1, 1) double = .05 % half bandwidth, used if TimeHalfbandwidth is 0
     end % optional
 
     % ======================================================================
@@ -56,15 +57,10 @@ function [J, f, Mpt, Npt] = mtnufftpb(this, y, t, options)
         y = y(:);
     end % if
 
-    if isempty(t)
-        t = this.SamplingTimes;
-        assert(~isempty(t), 'NUPointbinned.mtnufftpb: t is empty')
-    end % if
-
     % normalize t
     t = t - t(1);
 
-    assert(size(y, 1) == numel(t), 'NUSpectrum.mtnufftpb: y and t must have the same length')
+    assert(size(y, 1) == numel(t), 'NUPointbinned.mtnufftpb: y and t must have the same length')
 
     % * options
     TW = options.TimeHalfbandwidth;
@@ -95,7 +91,7 @@ function [J, f, Mpt, Npt] = mtnufftpb(this, y, t, options)
 
     % * calculate uniform Slepian (DPSS)
     if TW == 0
-        TW = T;
+        TW = T * options.Halfbandwidth;
     end % if
 
     if isnan(num_taper)
@@ -105,13 +101,20 @@ function [J, f, Mpt, Npt] = mtnufftpb(this, y, t, options)
     end % if
 
     if isempty(tapers)
+        assert(K >= 1, ...
+        'NUPointbinned.mtnufftpb: no taper; increase TimeHalfbandwidth or Halfbandwidth')
         tapers = dpss(N, TW, K);
-    elseif isrow(tapers) == true
-        tapers = tapers.';
+    else
+
+        if isrow(tapers) == true
+            tapers = tapers.';
+        end % if
+
+        K = size(tapers, 2);
     end % if
 
     assert(size(tapers, 1) == N, ...
-    'NUSpectrum.mtnufftpb: Taper must have the same length as samples')
+    'NUPointbinned.mtnufftpb: Taper must have the same length as samples')
 
     % FFT of tapers
     tapers = tapers(:, :, ones(1, C)); % add channel/trial indices

@@ -16,7 +16,7 @@ function domin_ev = sel_dominant_eig(this, options)
     % See also .
 
     % Richard J. Cui. Created: Mon 12/18/2023 12:39:55.293 PM
-    % $Revision: 0.6 $  $Date: Sun 06/23/2024 10:39:27.108 PM $
+    % $Revision: 0.7 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
     %
     % Mayo Clinic Foundation
     % Rochester, MN 55901, USA
@@ -142,6 +142,9 @@ function [d_lambda, d_V, d_fw] = adaptive_domi_eigs(this, t, fc, fw0, max_fw, dt
     end % positional
 
     % search the band width
+    found_flag = false;
+    max_tapers = min(num_tapers(2), numel(t)); % only N eigenvalues exist
+
     for fw_k = fw0:dt_fw:max_fw
         % gpss matrix of analysis band
         RA_k = this.gpssmat(fc, fw_k, t);
@@ -157,7 +160,7 @@ function [d_lambda, d_V, d_fw] = adaptive_domi_eigs(this, t, fc, fw0, max_fw, dt
         % adaptive selection
         % ------------------
         % search the maximum number of eigs allowed in a band
-        for K_j = num_tapers(2):-1:num_tapers(1) % search from maximum to minimum
+        for K_j = max_tapers:-1:num_tapers(1) % search from maximum to minimum
             lambda_kj = lambda_k(K_j);
             gamma_kj = this.leakage(abs(lambda_kj)); % deal with numeric error
 
@@ -210,7 +213,7 @@ function [d_lambda, d_V, fw] = leakage_domi_eigs(this, t, fc, fw, RB, l_factor)
     [V, D] = eig(RA, RB);
 
     % sort eigenvalues in descending order
-    abs_diag_D = abs(D);
+    abs_diag_D = abs(diag(D));
     [lambda, idx] = sort(abs_diag_D, 'descend');
     V = V(:, idx);
 

@@ -15,8 +15,8 @@ function R = gpssmat(fc, fw, t)
     %
     % See also .
 
-    % 2023-2025 Richard J. Cui. Created: Tue 12/12/2023  5:46:36.143 PM
-    % $Revision: 0.3 $  $Date: Sat 08/30/2025 11:36:42.007 AM $
+    % 2023-2026 Richard J. Cui. Created: Tue 12/12/2023  5:46:36.143 PM
+    % $Revision: 0.4 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
     %
     % Mayo Clinic Foundation
     % Rochester, MN 55901, USA
@@ -29,17 +29,12 @@ function R = gpssmat(fc, fw, t)
     arguments
         fc (1, 1) double % center frequency of frequency band of interest (Hz)
         fw (1, 1) double % half-band width (Hz)
-        t (:, 1) double = [] % time points
+        t (:, 1) double % time points
     end % positional
 
     % ======================================================================
     % main
     % ======================================================================
-    % get the time points
-    if isempty(t)
-        t = this.TimePoints;
-    end % if
-
     t = sort(t);
 
     % calculate the GPSS Matrix

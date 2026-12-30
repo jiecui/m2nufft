@@ -17,15 +17,15 @@ function [J, f, D] = mtnufft(this, x, t, options)
     %                         Default: 0.05
     %   'MaxFrequency'      - maximum frequency of signal x (Hz)
     %                         Default: 1/2
-    %   'NumberTapers'      - number of tapers
+    %   'NumberTapers'      - number of tapers (ignored if Tapers is given)
     %                         Default: nan (use 2*TW-1)
     %   'NormMethod'        - normalization method
     %                         'L2Norm'  - normalize taper to unit L2 norm (default)
     %                         'BGNorm'  - normalize taper to be consistent with Bronez GPSS
     %   'TimeHalfbandwidth' - TW = time x halfbandwidth
-    %                         Default: 0 (use T)
-    %   'Tapers'            - tapers to use for multitaper method
-    %                         Default: [] (use DPSS)
+    %                         Default: 0 (use T x Halfbandwidth)
+    %   'Tapers'            - tapers at the sampling instants, N x K
+    %                         Default: [] (use interpolated DPSS)
     %   'QuerryFrequencies' - frequencies of evaluation
     %                         Default: [] (use (0:N-1)/T)
     %
@@ -57,8 +57,8 @@ function [J, f, D] = mtnufft(this, x, t, options)
     %
     % See also .
 
-    % 2022-2025 Richard J. Cui. Created: Sat 06/18/2022 10:27:31.613 PM
-    % $Revision: 1.4 $  $Date: Tue 08/26/2025 11:59:41.015 PM $
+    % 2022-2026 Richard J. Cui. Created: Sat 06/18/2022 10:27:31.613 PM
+    % $Revision: 1.5 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -137,7 +137,7 @@ function [J, f, D] = mtnufft(this, x, t, options)
 
     % * calculate uniform Slepian (DPSS)
     if TW == 0
-        TW = T;
+        TW = T * f_w;
     end % if
 
     if isnan(num_taper)
@@ -147,6 +147,8 @@ function [J, f, D] = mtnufft(this, x, t, options)
     end % if
 
     if isempty(tapers)
+        assert(K >= 1, ...
+        'NUContinuous.mtnufft: no taper; increase TimeHalfbandwidth or Halfbandwidth')
         tapers = dpss(N, TW, K);
         % ***********************************************************
         % * interpolate Slepian (DPSS) to time instants of sampling *
@@ -185,12 +187,12 @@ function [J, f, D] = mtnufft(this, x, t, options)
             dps_x = tapers;
         end % if
 
+        K = size(dps_x, 2);
+
     end % if
 
     assert(size(dps_x, 1) == N, ...
     'NUContinuous.mtnufft: Taper must have the same length as t')
-    assert(size(dps_x, 2) == K, ...
-    'NUContinuous.mtnufft: Taper must have the same number of tapers as K')
 
     % compute multitaper spectrum of nonuniformly sampled data
     % --------------------------------------------------------

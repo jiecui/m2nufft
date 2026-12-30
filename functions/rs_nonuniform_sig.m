@@ -24,8 +24,8 @@ function [y, ty, b] = rs_nonuniform_sig(x, tx, fs, p, q, b, options)
     %
     % See also .
 
-    % 2021 Richard J. Cui. Created: Thu 12/23/2021 11:20:21.260 PM
-    % $Revision: 0.3 $  $Date: Wed 10/19/2022 12:58:59.465 PM $
+    % 2021-2026 Richard J. Cui. Created: Thu 12/23/2021 11:20:21.260 PM
+    % $Revision: 0.4 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -154,7 +154,7 @@ function [y, ty] = resample_one_signal(x, tx, fs, p, q, b, method)
     % ------------------
     % compute slope and offset (y = a1 x + a2)
     a(1) = (x(end) - x(1)) / (tx(end) - tx(1));
-    a(2) = x(1);
+    a(2) = x(1) - a(1) * tx(1);
 
     xdetrend = x - polyval(a, tx);
 

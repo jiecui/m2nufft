@@ -15,8 +15,8 @@ function [S, f, S_eig, x, t] = mtlsspectrum(this, x, t, options)
     %
     % See also .
 
-    % Copyright 2023 Richard J. Cui. Created: Mon 12/25/2023 12:49:32.806 PM
-    % $Revision: 0.1 $  $Date: Mon 12/25/2023 12:49:32.826 PM $
+    % Copyright 2023-2026 Richard J. Cui. Created: Mon 12/25/2023 12:49:32.806 PM
+    % $Revision: 0.2 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -38,6 +38,7 @@ function [S, f, S_eig, x, t] = mtlsspectrum(this, x, t, options)
         options.OversamplingFactor (1, 1) double = 0 % oversampling factor
         options.TimeHalfbandwidth (1, 1) double = 0 % TW = time x halfbandwidth
         options.Tapers (:, :) double = double.empty(1, 0) % tapers to use for multitaper method
+        options.Halfbandwidth (1, 1) double = .05 % half bandwidth of analysis bands (Hz)
     end % optional
 
     fc = options.InputFrequencies;
@@ -56,13 +57,15 @@ function [S, f, S_eig, x, t] = mtlsspectrum(this, x, t, options)
         MaxFrequency = fmax, ...
         OversamplingFactor = olfc, ...
         TimeHalfbandwidth = fw, ...
-        Tapers = tapers);
+        Tapers = tapers, ...
+        Halfbandwidth = options.Halfbandwidth);
 
     % calculate the multitaper spectrum
     % ---------------------------------
-    num_points = length(x);
+    num_points = size(x, 1);
     S_scaled = S_eig * num_points; % scale to FFT definition of periodogram
-    S = mean(S_scaled(:, :, 1), 2); % average over tapers
+    S = mean(S_scaled, 2); % average over tapers
+    S = reshape(S, size(S_scaled, 1), []); % frequencies x channels
 
 end % function mtlsspectrum
 
