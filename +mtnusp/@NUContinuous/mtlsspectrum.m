@@ -10,13 +10,17 @@ function [S, f, S_eig, x, t] = mtlsspectrum(this, x, t, options)
     % Example:
     %
     % Note:
+    %   DuplicateTimes sets how samples with the same time stamp are merged:
+    %   "average" (default) or "random" (choose one of them; use rng to
+    %   repeat the choice).
+    %   The outputs x and t are the merged ones.
     %
     % References:
     %
     % See also .
 
     % Copyright 2023-2026 Richard J. Cui. Created: Mon 12/25/2023 12:49:32.806 PM
-    % $Revision: 0.2 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
+    % $Revision: 0.3 $  $Date: Tue 12/29/2026  9:20:00.000 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -39,6 +43,8 @@ function [S, f, S_eig, x, t] = mtlsspectrum(this, x, t, options)
         options.TimeHalfbandwidth (1, 1) double = 0 % TW = time x halfbandwidth
         options.Tapers (:, :) double = double.empty(1, 0) % tapers to use for multitaper method
         options.Halfbandwidth (1, 1) double = .05 % half bandwidth of analysis bands (Hz)
+        options.DuplicateTimes (1, 1) string ...
+            {mustBeMember(options.DuplicateTimes, ["average", "random"])} = "average" % samples with the same time stamp
     end % optional
 
     fc = options.InputFrequencies;
@@ -58,7 +64,8 @@ function [S, f, S_eig, x, t] = mtlsspectrum(this, x, t, options)
         OversamplingFactor = olfc, ...
         TimeHalfbandwidth = fw, ...
         Tapers = tapers, ...
-        Halfbandwidth = options.Halfbandwidth);
+        Halfbandwidth = options.Halfbandwidth, ...
+        DuplicateTimes = options.DuplicateTimes);
 
     % calculate the multitaper spectrum
     % ---------------------------------

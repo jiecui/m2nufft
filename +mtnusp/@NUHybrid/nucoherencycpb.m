@@ -13,12 +13,17 @@ function [C, phi, S12, S1, S2, f, zerosp, confC, phistd, Cerr] = nucoherencycpb(
     % Note:
     %   Need Chronux software toolbox.
     %
+    %   DuplicateTimes sets how samples with the same time stamp are merged:
+    %   "average" (default) or "random" (choose one of them; use rng to
+    %   repeat the choice).
+    %   A random choice is the same for x and y.
+    %
     % References:
     %
     % See also .
 
     % 2022-2026 Richard J. Cui. Created: Wed 07/06/2022 10:31:30.356 PM
-    % $Revision: 0.3 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
+    % $Revision: 0.5 $  $Date: Tue 12/29/2026  9:20:00.000 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -45,9 +50,11 @@ function [C, phi, S12, S1, S2, f, zerosp, confC, phistd, Cerr] = nucoherencycpb(
         options.ErrorType (1, :) double = 0 % error calculation  - optional (Default 0).
         % [1 p] - Theoretical error bars;
         % [2 p] - Jackknife error bars;
-        % [0 p] or 0 - no error bras
+        % [0 p] or 0 - no error bars (confC, phistd and Cerr are empty)
         % p     - p-value for estimation (e.g., 0.05)
         options.Halfbandwidth (1, 1) double = .05 % half bandwidth, used if TimeHalfbandwidth is 0
+        options.DuplicateTimes (1, 1) string ...
+            {mustBeMember(options.DuplicateTimes, ["average", "random"])} = "average" % samples with the same time stamp
     end % optional
 
     % ======================================================================
@@ -74,12 +81,16 @@ function [C, phi, S12, S1, S2, f, zerosp, confC, phistd, Cerr] = nucoherencycpb(
         assert(~isempty(t), 'NUHybrid.nucoherencycpb: t is empty')
     end % if
 
-    % normalize t
-    t = t - t(1);
+    % normalize t (x, y and t may be in any order, as long as they match)
+    t = t - min(t);
 
     assert(size(x, 1) == numel(t), 'NUHybrid.nucoherencycpb: x and t must have the same length')
     assert(size(x, 1) == size(y, 1), 'NUHybrid.nucoherencycpb: x and y must have the same number of samples')
     assert(size(x, 2) == size(y, 2), 'NUHybrid.nucoherencycpb: x and y must have the same number of trials/channels')
+
+    [t, xy] = mtnusp.merge_duplicates(t, [x, y], options.DuplicateTimes);
+    x = xy(:, 1:end / 2);
+    y = xy(:, end / 2 + 1:end);
 
     % * options
     TW = options.TimeHalfbandwidth;
@@ -94,7 +105,7 @@ function [C, phi, S12, S1, S2, f, zerosp, confC, phistd, Cerr] = nucoherencycpb(
     % --------------------------------------
     % * average sampling interval
     [N, Ch] = size(y);
-    D = t(end) - t(1);
+    D = max(t);
     avg_d_t = D / (N - 1); % consistent with uniformly sampled signal
     T = avg_d_t * N;
 
@@ -124,7 +135,7 @@ function [C, phi, S12, S1, S2, f, zerosp, confC, phistd, Cerr] = nucoherencycpb(
     end % if
 
     assert(size(tapers, 1) == N, ...
-    'NUHybrid.nucoherencycpb: Taper must have the same length as t')
+    'NUHybrid.nucoherencycpb: Taper must have the same length as the distinct time points in t')
 
     % compute multitaper coherency of nonuniformly sampled and binned point process data
     % ----------------------------------------------------------------------------------
@@ -159,8 +170,16 @@ function [C, phi, S12, S1, S2, f, zerosp, confC, phistd, Cerr] = nucoherencycpb(
     C = abs(C12);
     phi = angle(C12);
 
-    % outpu
-    % -----
+    % output
+    % ------
+    confC = [];
+    phistd = [];
+    Cerr = [];
+
+    if err(1) == 0
+        return
+    end % if
+
     if nargout >= 10
 
         if fscorr == true

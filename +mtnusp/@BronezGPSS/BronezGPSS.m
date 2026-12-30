@@ -11,6 +11,17 @@ classdef BronezGPSS < handle
     %   * auto
     %   * leakage
     %
+    %   LambdaFactor depends on the method:
+    %   * auto: if < 1, keep eigenvalues within this fraction of the largest
+    %     one; otherwise, the number of eigenvectors to keep
+    %   * adaptive, leakage: maximum leakage in dB; must be negative
+    %
+    %   DuplicateTimes sets how samples with the same time stamp are merged:
+    %   "average" (default) or "random" (choose one of them; use rng to
+    %   repeat the choice).
+    %   The constructor merges them, so TimePoints and SignalSamples hold the
+    %   merged data.
+    %
     % Reference:
     %
     %   [1] Bronez 1985
@@ -19,7 +30,7 @@ classdef BronezGPSS < handle
     % See also: .
 
     % Copyright 2023-2024 Richard J. Cui. Created: Tue 12/12/2023 12:10:09.917 AM
-    % $Revision: 0.9 $  $Date: Sun 06/23/2024 10:34:24.556 PM $
+    % $Revision: 1.1 $  $Date: Tue 12/29/2026  9:20:00.000 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -71,6 +82,8 @@ classdef BronezGPSS < handle
                     {mustBeMember(options.SelectionMethod, ["auto", "adaptive", "leakage"])} = "auto" % method for selecting dominant eigenvectors
                 options.T (1, 1) double = 1 % duration (seconds)
                 options.Verbose (1, 1) logical = false % verbose mode
+                options.DuplicateTimes (1, 1) string ...
+                    {mustBeMember(options.DuplicateTimes, ["average", "random"])} = "average" % samples with the same time stamp
             end % optional
 
             A = options.AnalysisBand;
@@ -98,6 +111,7 @@ classdef BronezGPSS < handle
             else
                 assert(length(t) == length(x), 'MTNUSP:BronezGPSS:constructor', ...
                 't and x must have the same length.')
+                [t, x] = mtnusp.merge_duplicates(t, x, options.DuplicateTimes);
                 [this.TimePoints, idx] = sort(t);
                 this.SignalSamples = x(idx);
 

@@ -16,7 +16,7 @@ function e_table = mtnu_error_analysis(rng_seed, options)
     % See also .
 
     % Copyright 2024-2026 Richard J. Cui. Created: Tue 07/02/2024 10:37:03.476 AM
-    % $Revision: 0.5 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
+    % $Revision: 0.6 $  $Date: Tue 12/29/2026  8:45:00.000 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -142,7 +142,8 @@ function e_table = err_ananlysis_tp(tp_method, rng_seed, num_points, num_trials,
     % * frequency points of interest
     fc = linspace(fc_min, fc_max, num_fc)';
     TW = T * f_w;
-    K = 2 * TW - 1;
+    K = floor(round(2 * TW, 6)) - 1; % round first to absorb floating-point error
+    assert(K >= 1, 'No taper; Duration x BandHalfWidth must be at least 1')
 
     % * grand truth of spectrum
     S_fc = gw_std ^ 2 * ones(num_fc, 1); % GWN spectrum
@@ -150,12 +151,11 @@ function e_table = err_ananlysis_tp(tp_method, rng_seed, num_points, num_trials,
     % error analysis by Monte Carlo simulation
     % ----------------------------------------
     % * process sample points
-    RB = bg.gpssmat(fmin, fmax, t);
-    L = chol(RB, 'lower');
+    L = band_noise_factor(t, fmin, fmax);
 
     % * parameters for BronezGPSS
     A = [fc, ones(num_fc, 1) * f_w]; % analysis bands
-    B = [fmin, fmax]; % signal bands
+    B = [0, fmax]; % signal band = [center, half-width]
 
     err_mtnu = zeros(num_fc, num_trials); % error of MTNUFFT
     err_mtls = zeros(num_fc, num_trials); % error of MTLS

@@ -16,7 +16,7 @@ function domin_ev = sel_dominant_eig(this, options)
     % See also .
 
     % Richard J. Cui. Created: Mon 12/18/2023 12:39:55.293 PM
-    % $Revision: 0.7 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
+    % $Revision: 0.8 $  $Date: Tue 12/29/2026  8:45:00.000 PM $
     %
     % Mayo Clinic Foundation
     % Rochester, MN 55901, USA
@@ -62,6 +62,11 @@ function domin_ev = sel_dominant_eig(this, options)
     num_tapers = this.NumTapers; % [min, max] number of tapers allowed in a band
     dt_fw = this.BandIncrement; % time step for analysis half-band width (Hz)
     l_factor = this.LambdaFactor; % see Note in constructor
+
+    assert(method == "auto" || l_factor < 0, 'MTNUSP:BronezGPSS:LambdaFactor', ...
+        'SelectionMethod "%s" needs LambdaFactor < 0, the maximum leakage in dB (e.g., -30).', method)
+    assert(numel(unique(t)) == numel(t), 'MTNUSP:BronezGPSS:duplicateTimes', ...
+    'Time points must be distinct; merge or remove duplicate samples.')
 
     c = parcluster('local');
 

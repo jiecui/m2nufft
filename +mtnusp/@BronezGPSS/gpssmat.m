@@ -10,13 +10,14 @@ function R = gpssmat(fc, fw, t)
     % Example:
     %
     % Note:
+    %   Rows and columns of R follow the order of t.
     %
     % References:
     %
     % See also .
 
     % 2023-2026 Richard J. Cui. Created: Tue 12/12/2023  5:46:36.143 PM
-    % $Revision: 0.4 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
+    % $Revision: 0.5 $  $Date: Tue 12/29/2026  8:45:00.000 PM $
     %
     % Mayo Clinic Foundation
     % Rochester, MN 55901, USA
@@ -35,8 +36,6 @@ function R = gpssmat(fc, fw, t)
     % ======================================================================
     % main
     % ======================================================================
-    t = sort(t);
-
     % calculate the GPSS Matrix
     % -------------------------
     N = length(t);
@@ -46,10 +45,12 @@ function R = gpssmat(fc, fw, t)
 
         for j = i:N
 
-            if i == j
-                R(i, i) = 2 * fw;
+            tau_ij = t(i) - t(j);
+
+            if tau_ij == 0
+                R(i, j) = 2 * fw; % diagonal or duplicate time points
+                R(j, i) = 2 * fw;
             else
-                tau_ij = t(i) - t(j);
                 R(i, j) = sin(2 * pi * fw * tau_ij) / (pi * tau_ij) ...
                     * exp(2 * pi * 1j * fc * tau_ij);
                 R(j, i) = conj(R(i, j));

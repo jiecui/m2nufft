@@ -24,7 +24,10 @@ __M<sup>2</sup>NuFFT__ is a computationally efficient suboptimal power spectrum 
 
 1. Download and install [M<sup>2</sup>NuFFT](https://github.com/jiecui/m2nufft) package.
 
-1. Add `proj_util` (with subfolders) to the MATLAB path if you set `Verbose = true` in the Bronez GPSS estimator, which uses its `CmdLineProgressBar`. The impedance example does.
+1. Add `proj_util` (with subfolders) to the MATLAB path, below this package. It is needed for:
+
+   * `plot_error_analysis` (uses `plot_mean_error`), and therefore the error analysis script
+   * `Verbose = true` in the Bronez GPSS estimator (uses `CmdLineProgressBar`), as in the impedance example
 
 ## Build and Test
 

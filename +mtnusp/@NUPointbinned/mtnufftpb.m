@@ -17,13 +17,16 @@ function [J, f, Mpt, Npt] = mtnufftpb(this, y, t, options)
     % Example:
     %
     % Note:
+    %   DuplicateTimes sets how samples with the same time stamp are merged:
+    %   "average" (default) or "random" (choose one of them; use rng to
+    %   repeat the choice).
     %
     % References:
     %
     % See also .
 
     % 2022-2026 Richard J. Cui. Created: Mon 07/11/2022 11:22:09.279 PM
-    % $Revision: 0.3 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
+    % $Revision: 0.5 $  $Date: Tue 12/29/2026  9:20:00.000 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -45,6 +48,8 @@ function [J, f, Mpt, Npt] = mtnufftpb(this, y, t, options)
         options.Tapers (:, :) double = double.empty(1, 0) % tapers on the uniform grid (default: DPSS)
         options.NumberTapers (1, 1) double = nan % number of tapers
         options.Halfbandwidth (1, 1) double = .05 % half bandwidth, used if TimeHalfbandwidth is 0
+        options.DuplicateTimes (1, 1) string ...
+            {mustBeMember(options.DuplicateTimes, ["average", "random"])} = "average" % samples with the same time stamp
     end % optional
 
     % ======================================================================
@@ -57,10 +62,11 @@ function [J, f, Mpt, Npt] = mtnufftpb(this, y, t, options)
         y = y(:);
     end % if
 
-    % normalize t
-    t = t - t(1);
+    % normalize t (y and t may be in any order, as long as they match)
+    t = t - min(t);
 
     assert(size(y, 1) == numel(t), 'NUPointbinned.mtnufftpb: y and t must have the same length')
+    [t, y] = mtnusp.merge_duplicates(t, y, options.DuplicateTimes);
 
     % * options
     TW = options.TimeHalfbandwidth;
@@ -77,7 +83,7 @@ function [J, f, Mpt, Npt] = mtnufftpb(this, y, t, options)
     % compute taper sequence (default: DPSS)
     % --------------------------------------
     % * average sampling interval
-    D = t(end) - t(1);
+    D = max(t);
     avg_d_t = D / (N - 1); % consistent with uniformly sampled signal
     T = avg_d_t * N;
 
@@ -114,11 +120,7 @@ function [J, f, Mpt, Npt] = mtnufftpb(this, y, t, options)
     end % if
 
     assert(size(tapers, 1) == N, ...
-    'NUPointbinned.mtnufftpb: Taper must have the same length as samples')
-
-    % FFT of tapers
-    tapers = tapers(:, :, ones(1, C)); % add channel/trial indices
-    H = nufft(tapers, (0:N - 1) * avg_d_t, fvec); % - f x K x C
+    'NUPointbinned.mtnufftpb: Taper must have the same length as the distinct time points in t')
 
     % * interpolate Slepian (DPSS) to time instants of sampling
     v = (0:N - 1) * avg_d_t; % time vector of sampling instants of DPSS
@@ -131,6 +133,9 @@ function [J, f, Mpt, Npt] = mtnufftpb(this, y, t, options)
     end % for
 
     dps_x = dps_x(:, :, ones(1, C)); % add channel/trial indices
+
+    % * FFT of the tapers at the sampling instants
+    H = nufft(dps_x, t, fvec); % - f x K x C
 
     % nonuniform Fourier transform of binned point process
     % ----------------------------------------------------

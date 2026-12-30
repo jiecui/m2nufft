@@ -21,7 +21,7 @@ authors:
     email: Brinkmann.Benjamin@mayo.edu
     affiliation: Mayo Clinic
     orcid: 'https://orcid.org/0000-0002-2392-8608'
-  - given-names: Gerogory
+  - given-names: Gregory
     name-particle: A.
     family-names: Worrell
     email: worrell.gregory@mayo.edu
@@ -31,7 +31,7 @@ identifiers:
   - type: url
     value: 'https://arxiv.org/abs/2407.01943'
     description: arXiv
-repository-code: 'https://github.com/jiecui/mtnufft'
+repository-code: 'https://github.com/jiecui/m2nufft'
 abstract: >-
   Nonuniformly sampled signals are prevalent in real-world applications.
   However, estimating their power spectra from finite samples poses a
@@ -58,4 +58,4 @@ abstract: >-
   periodicity in nonuniform samples. The estimator’s performance is
   validated through simulation and real-world data, demonstrating its
   practical applicability. The MATLAB code of the fast algorithm is
-  available on GitHub (https://github.com/jiecui/mtnufft).
+  available on GitHub (https://github.com/jiecui/m2nufft).

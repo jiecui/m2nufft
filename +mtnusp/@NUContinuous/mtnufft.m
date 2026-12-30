@@ -15,8 +15,8 @@ function [J, f, D] = mtnufft(this, x, t, options)
     % Name-Value Pair(s):
     %   'Halfbandwidth'     - half bandwidth of analysis bands (Hz)
     %                         Default: 0.05
-    %   'MaxFrequency'      - maximum frequency of signal x (Hz)
-    %                         Default: 1/2
+    %   'MaxFrequency'      - maximum frequency of signal x (Hz), used by BGNorm
+    %                         Default: nan (use average Nyquist frequency)
     %   'NumberTapers'      - number of tapers (ignored if Tapers is given)
     %                         Default: nan (use 2*TW-1)
     %   'NormMethod'        - normalization method
@@ -28,11 +28,16 @@ function [J, f, D] = mtnufft(this, x, t, options)
     %                         Default: [] (use interpolated DPSS)
     %   'QuerryFrequencies' - frequencies of evaluation
     %                         Default: [] (use (0:N-1)/T)
+    %   'DuplicateTimes'    - how to merge samples with the same time stamp
+    %                         'average' - mean of the samples (default)
+    %                         'random'  - one sample chosen at random (use rng
+    %                                     to repeat the choice)
     %
     % Output(s):
     %   J           - nonuniform FFT of signal x at frequencies f
     %   f           - frequencies of evaluation
-    %   D           - taper sequence at time instants t
+    %   D           - taper sequence at time instants t (at unique(t, 'stable')
+    %                 if t has duplicates)
     %
     % Example:
     %   % generate nonuniformly sampled signal
@@ -58,7 +63,7 @@ function [J, f, D] = mtnufft(this, x, t, options)
     % See also .
 
     % 2022-2026 Richard J. Cui. Created: Sat 06/18/2022 10:27:31.613 PM
-    % $Revision: 1.5 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
+    % $Revision: 1.7 $  $Date: Tue 12/29/2026  9:20:00.000 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -76,18 +81,20 @@ function [J, f, D] = mtnufft(this, x, t, options)
 
     arguments
         options.Halfbandwidth (1, 1) double = .05 % half bandwidth of analysis bands (Hz)
-        options.MaxFrequency (1, 1) double = 1/2 % maximum frequency of signal x (Hz)
+        options.MaxFrequency (1, 1) double = nan % maximum frequency of signal x (Hz) (nan: average Nyquist)
         options.NumberTapers (1, 1) double = nan % number of tapers
         options.NormMethod (1, 1) string ...
             {mustBeMember(options.NormMethod, {'L2Norm', 'BGNorm'})} = 'L2Norm' % normalization method
         options.TimeHalfbandwidth (1, 1) double = 0 % TW = time x halfbandwidth
         options.Tapers (:, :) double = double.empty(1, 0) % tapers to use for multitaper method
         options.QuerryFrequencies (1, :) double = double.empty(1, 0) % frequencies of evaluation
+        options.DuplicateTimes (1, 1) string ...
+            {mustBeMember(options.DuplicateTimes, ["average", "random"])} = "average" % samples with the same time stamp
     end % optional
 
     f_w = options.Halfbandwidth;
     fmax = options.MaxFrequency;
-    assert(fmax > 0, 'NUContinuous.mtnufft: fmax must be positive')
+    assert(isnan(fmax) || fmax > 0, 'NUContinuous.mtnufft: fmax must be positive')
     norm_method = options.NormMethod;
 
     % ======================================================================
@@ -109,24 +116,28 @@ function [J, f, D] = mtnufft(this, x, t, options)
         assert(~isempty(t), 'NUContinuous.mtnufft: t is empty')
     end % if
 
-    % normalize t
-    t = t - t(1);
+    % normalize t (x, t and tapers may be in any order, as long as they match)
+    t = t - min(t);
 
     assert(size(x, 1) == numel(t), 'NUContinuous.mtnufft: x and t must have the same length')
+    [t, x, tapers] = mtnusp.merge_duplicates(t, x, options.DuplicateTimes, options.Tapers);
 
     % * options
     TW = options.TimeHalfbandwidth;
     fvec = options.QuerryFrequencies;
-    tapers = options.Tapers;
     num_taper = options.NumberTapers;
 
     % compute taper sequence (default: DPSS)
     % --------------------------------------
     % * average sampling interval
     N = length(t);
-    D = t(end) - t(1);
+    D = max(t);
     avg_d_t = D / (N - 1); % consistent with uniformly sampled signal
     T = avg_d_t * N;
+
+    if isnan(fmax)
+        fmax = 1 / (2 * avg_d_t);
+    end % if
 
     % * frequency points of interest
     if isempty(fvec)
@@ -175,8 +186,7 @@ function [J, f, D] = mtnufft(this, x, t, options)
                 dps_x = dps_x * sqrt(1 / avg_d_t); % make it consistent with Percival book (Chronux)
 
             case 'BGNorm'
-                RB = mtnusp.BronezGPSS.gpssmat(0, fmax, t);
-                dps_x = normalize_eigenvectors(dps_x, RB, f_w);
+                dps_x = dps_x .* sqrt(2 * f_w ./ band_energy(dps_x, t, fmax));
         end % switch
 
     else
@@ -215,25 +225,49 @@ end % function mtnufft
 % ==========================================================================
 % subroutines
 % ==========================================================================
-function V_nm = normalize_eigenvectors(V, R, fw)
+function r = band_energy(V, t, fmax)
+    % energy of each taper in the signal band [-fmax, fmax], which equals
+    % diag(V' * R * V) with R = gpssmat(0, fmax, t)
 
     arguments
-        V (:, :) double
-        R (:, :) double
-        fw (1, 1) double % analysis hald-band withd (hz)
+        V (:, :) double % real tapers N x K
+        t (1, :) double % time points
+        fmax (1, 1) double % maximum frequency of the signal (Hz)
     end % positional
 
-    % calculate normalization matrix
-    % ------------------------------
-    V_nm = zeros(size(V));
-    num_vec = size(V, 2);
+    N = size(V, 1);
+    num_nodes = 10; % per panel
+    num_panels = ceil(2 * fmax * (max(t) - min(t))) + 1;
 
-    for k = 1:num_vec
-        w_k = V(:, k);
-        r_k = w_k' * R * w_k;
-        s_k = sqrt(2 * fw / r_k);
-        V_nm(:, k) = s_k * w_k;
-    end % for k
+    if N <= 2000 || num_nodes * num_panels >= N ^ 2
+        R = mtnusp.BronezGPSS.gpssmat(0, fmax, t);
+        r = sum(V .* (R * V), 1);
+        return
+    end % if
+
+    % long signals: integrate the taper spectra instead of building R (N x N).
+    % A panel spans at most half a cycle of the fastest oscillation of |W|^2,
+    % so Gauss-Legendre quadrature is accurate to round-off.
+    k = 1:num_nodes - 1;
+    b = k ./ sqrt(4 * k .^ 2 - 1);
+    [U, nodes] = eig(diag(b, 1) + diag(b, -1), 'vector');
+    weights = 2 * U(1, :)' .^ 2;
+    width = fmax / num_panels;
+    block = 200000; % panels per call, to limit memory
+    r = zeros(1, size(V, 2));
+
+    % the same node of all panels forms a uniform frequency grid, for which
+    % nufft is much faster than for arbitrary frequencies
+    for m = 1:num_nodes
+
+        for first = 0:block:num_panels - 1
+            num = min(block, num_panels - first);
+            f0 = width * (first + (nodes(m) + 1) / 2);
+            W = nufft(V .* exp(-2i * pi * f0 * t(:)), t * width, 0:num - 1);
+            r = r + weights(m) * width * sum(abs(W) .^ 2, 1); % both signs of f
+        end % for
+
+    end % for
 
 end % function
 

@@ -16,8 +16,12 @@ function [Fval, A, f, sig, sd] = nuftest(this, x, t, options)
     %
     % Note:
     %   The default normalization 'BGNorm' follows Eq. 11 of Cui et al.
-    %   (2025). It needs MaxFrequency to cover the signal band and builds an
-    %   N x N matrix; use 'L2Norm' for very long signals.
+    %   (2025). Set MaxFrequency if the signal band differs from the average
+    %   Nyquist frequency.
+    %
+    %   DuplicateTimes sets how samples with the same time stamp are merged:
+    %   "average" (default) or "random" (choose one of them; use rng to
+    %   repeat the choice).
     %
     % References:
     %
@@ -29,7 +33,7 @@ function [Fval, A, f, sig, sd] = nuftest(this, x, t, options)
     % See also ftestc (chronux).
 
     % 2022-2026 Richard J. Cui. Created: Sun 06/19/2022  5:00:37.191 PM
-    % $Revision: 0.7 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
+    % $Revision: 0.9 $  $Date: Tue 12/29/2026  9:20:00.000 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -54,7 +58,9 @@ function [Fval, A, f, sig, sd] = nuftest(this, x, t, options)
         options.NormMethod (1, 1) string ...
             {mustBeMember(options.NormMethod, {'L2Norm', 'BGNorm'})} = 'BGNorm' % taper normalization
         options.Halfbandwidth (1, 1) double = .05 % half bandwidth of analysis bands (Hz)
-        options.MaxFrequency (1, 1) double = 1/2 % maximum frequency of signal x (Hz)
+        options.MaxFrequency (1, 1) double = nan % maximum frequency of signal x (Hz) (nan: average Nyquist)
+        options.DuplicateTimes (1, 1) string ...
+            {mustBeMember(options.DuplicateTimes, ["average", "random"])} = "average" % samples with the same time stamp
     end % optional
 
     % ======================================================================
@@ -76,22 +82,20 @@ function [Fval, A, f, sig, sd] = nuftest(this, x, t, options)
         assert(~isempty(t), 'NUContinuous.nuftest: t is empty')
     end % if
 
-    % normalize t
-    t = t - t(1);
-
     assert(size(x, 1) == numel(t), 'NUContinuous.nuftest: x and t must have the same length')
+    [t, x, tapers] = mtnusp.merge_duplicates(t, x, options.DuplicateTimes, options.Tapers);
 
     % compute F-test (Eqs. 30 and 31 of Cui et al., 2025)
     % ---------------------------------------------------
     [N, C] = size(x);
-    avg_d_t = (t(end) - t(1)) / (N - 1);
+    avg_d_t = (max(t) - min(t)) / (N - 1);
 
     % eigencoefficients and the tapers at the sampling instants used to get them
     [J, f, D] = this.mtnufft(x, t, ...
         QuerryFrequencies = options.QuerryFrequencies, ...
         TimeHalfbandwidth = options.TimeHalfbandwidth, ...
         NumberTapers = options.NumberTapers, ...
-        Tapers = options.Tapers, ...
+        Tapers = tapers, ...
         NormMethod = options.NormMethod, ...
         Halfbandwidth = options.Halfbandwidth, ...
         MaxFrequency = options.MaxFrequency);

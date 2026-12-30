@@ -16,7 +16,7 @@ function s_table = mtnu_speed_analysis(rng_seed, options)
     % See also .
 
     % Copyright 2024-2026 Richard J. Cui. Created: Mon 07/08/2024 16:57:45.065 PM
-    % $Revision: 0.3 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
+    % $Revision: 0.4 $  $Date: Tue 12/29/2026  8:45:00.000 PM $
     %
     % Mayo Clinic Foundation
     % Rochester, MN 55902, USA
@@ -147,17 +147,17 @@ function s_table = speed_ananlysis_tp(tp_method, rng_seed, num_points, num_trial
     % * frequency points of interest
     fc = linspace(fc_min, fc_max, num_fc)';
     TW = T * f_w;
-    K = 2 * TW - 1;
+    K = floor(round(2 * TW, 6)) - 1; % round first to absorb floating-point error
+    assert(K >= 1, 'No taper; Duration x BandHalfWidth must be at least 1')
 
     % error analysis by Monte Carlo simulation
     % ----------------------------------------
     % * process sample points
-    RB = bg.gpssmat(fmin, fmax, t);
-    L = chol(RB, 'lower');
+    L = band_noise_factor(t, fmin, fmax);
 
     % * parameters for BronezGPSS
     A = [fc, ones(num_fc, 1) * f_w]; % analysis bands
-    B = [fmin, fmax]; % signal bands
+    B = [0, fmax]; % signal band = [center, half-width]
 
     tc_mtnu = zeros(num_trials, 1); % time cost of MTNUFFT
     tc_mtls = zeros(num_trials, 1); % time cost of MTLS

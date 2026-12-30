@@ -10,13 +10,16 @@ function [S, f] = mtnuspectrum(this, x, t, options)
     % Example:
     %
     % Note:
+    %   DuplicateTimes sets how samples with the same time stamp are merged:
+    %   "average" (default) or "random" (choose one of them; use rng to
+    %   repeat the choice).
     %
     % References:
     %
     % See also .
 
     % Copyright 2023-2026 Richard J. Cui. Created: Wed 10/11/2023 10:27:08.208 PM
-    % $Revision: 0.5 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
+    % $Revision: 0.7 $  $Date: Tue 12/29/2026  9:20:00.000 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -34,13 +37,15 @@ function [S, f] = mtnuspectrum(this, x, t, options)
 
     arguments
         options.Halfbandwidth (1, 1) double = .05 % half bandwidth of analysis bands (Hz)
-        options.MaxFrequency (1, 1) double = 1/2 % maximum frequency of signal x (Hz)
+        options.MaxFrequency (1, 1) double = nan % maximum frequency of signal x (Hz) (nan: average Nyquist)
         options.NormMethod (1, 1) string ...
             {mustBeMember(options.NormMethod, {'L2Norm', 'BGNorm'})} = 'L2Norm' % normalization method
         options.NumberTapers (1, 1) double = nan % number of tapers
         options.TimeHalfbandwidth (1, 1) double = 0 % TW = time x halfbandwidth
         options.Tapers (:, :) double = double.empty(1, 0) % tapers to use for multitaper method
         options.QuerryFrequencies (1, :) double = double.empty(1, 0) % frequencies of evaluation
+        options.DuplicateTimes (1, 1) string ...
+            {mustBeMember(options.DuplicateTimes, ["average", "random"])} = "average" % samples with the same time stamp
     end % optional
 
     % ======================================================================
@@ -56,7 +61,8 @@ function [S, f] = mtnuspectrum(this, x, t, options)
         Halfbandwidth = options.Halfbandwidth, ...
         TimeHalfbandwidth = options.TimeHalfbandwidth, ...
         Tapers = options.Tapers, ...
-        NumberTapers = options.NumberTapers); % J = f x tapers x channels
+        NumberTapers = options.NumberTapers, ...
+        DuplicateTimes = options.DuplicateTimes); % J = f x tapers x channels
     S = mean(abs(J) .^ 2, 2); % average over tapers and channels
     S = squeeze(S); % remove singleton dimension
 

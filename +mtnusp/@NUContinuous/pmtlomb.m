@@ -14,6 +14,11 @@ function [pxx, f, x, t] = pmtlomb(this, x, t, options)
     %   InputFrequencies will be used. By default MaxFrequency is the average
     %   Nyquist frequency and OversamplingFactor is 4.
     %
+    %   DuplicateTimes sets how samples with the same time stamp are merged:
+    %   "average" (default) or "random" (choose one of them; use rng to
+    %   repeat the choice).
+    %   The outputs x and t are the merged ones.
+    %
     % References:
     %
     %   Babu, P., & Stoica, P. (2010). Spectral analysis of nonuniformly
@@ -27,7 +32,7 @@ function [pxx, f, x, t] = pmtlomb(this, x, t, options)
     % See also .
 
     % 2022-2026 Richard J. Cui. Created: Sun 04/03/2022  2:00:53.607 AM
-    % $Revision: 0.8 $  $Date: Tue 12/29/2026  8:15:00.000 PM $
+    % $Revision: 1.0 $  $Date: Tue 12/29/2026  9:20:00.000 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -50,6 +55,8 @@ function [pxx, f, x, t] = pmtlomb(this, x, t, options)
         options.TimeHalfbandwidth (1, 1) double = 0 % TW = time x halfbandwidth (0: T x Halfbandwidth)
         options.Tapers (:, :) double = double.empty(1, 0) % tapers on the uniform grid (default: DPSS)
         options.Halfbandwidth (1, 1) double = .05 % half bandwidth of analysis bands (Hz)
+        options.DuplicateTimes (1, 1) string ...
+            {mustBeMember(options.DuplicateTimes, ["average", "random"])} = "average" % samples with the same time stamp
     end % optional
 
     % ======================================================================
@@ -72,6 +79,7 @@ function [pxx, f, x, t] = pmtlomb(this, x, t, options)
     end % if
 
     assert(size(x, 1) == numel(t), 'NUContinuous.pmtlomb: x and t must have the same length')
+    [t, x] = mtnusp.merge_duplicates(t, x, options.DuplicateTimes);
 
     % * options
     fvec = options.InputFrequencies;
@@ -84,8 +92,8 @@ function [pxx, f, x, t] = pmtlomb(this, x, t, options)
     % ----------------------
     % * average sampling interval
     N = length(t);
-    t_rel = t - t(1); % time relative to the first sample
-    avg_d_t = t_rel(end) / (N - 1); % consistent with uniformly sampled signal
+    t_rel = t - min(t); % time relative to the first sample
+    avg_d_t = max(t_rel) / (N - 1); % consistent with uniformly sampled signal
     T = avg_d_t * N;
 
     % * default frequency range of the periodogram
@@ -117,7 +125,7 @@ function [pxx, f, x, t] = pmtlomb(this, x, t, options)
     end % if
 
     assert(size(taper_seq, 1) == N, ...
-    'NUContinuous.pmtlomb: Taper must have the same length as t')
+    'NUContinuous.pmtlomb: Taper must have the same length as the distinct time points in t')
 
     % * interpolate Slepian (DPSS) to time instants of sampling
     v = (0:N - 1) * avg_d_t; % time vector of sampling instants of DPSS
@@ -132,12 +140,17 @@ function [pxx, f, x, t] = pmtlomb(this, x, t, options)
     % compute multitaper lomb-scargle periodogram
     % -------------------------------------------
     num_chans = size(x, 2);
+    [t_sort, order] = sort(t_rel); % plomb requires increasing time
 
     % get frequency vector to be returned
     if isnan(fvec) == true
-        [~, f] = plomb(x(:, 1), t_rel, fmax, ofact);
+        [~, f] = plomb(x(order, 1), t_sort, fmax, ofact);
     else
         f = fvec;
+    end % if
+
+    if isscalar(fvec)
+        fvec = [fvec, fvec + 1 / T]; % plomb takes a scalar as the maximum frequency
     end % if
 
     num_f = length(f);
@@ -145,16 +158,16 @@ function [pxx, f, x, t] = pmtlomb(this, x, t, options)
     % channel by channel
     for k = 1:num_chans
         x_k = x(:, k);
-        X_k = x_k .* dps_x; % multiply DPSS with input signal
+        X_k = x_k(order) .* dps_x(order, :); % multiply DPSS with input signal
 
         % compute LS periodogram of channel k
         if isnan(fvec) == true
-            pxx_k = plomb(X_k, t_rel, fmax, ofact); % compute periodogram of each tapered sequence
+            pxx_k = plomb(X_k, t_sort, fmax, ofact); % compute periodogram of each tapered sequence
         else
-            pxx_k = plomb(X_k, t_rel, fvec); % compute periodogram of each tapered sequence
+            pxx_k = plomb(X_k, t_sort, fvec); % compute periodogram of each tapered sequence
         end % if
 
-        pxx(:, :, k) = pxx_k; % store average spectrum
+        pxx(:, :, k) = pxx_k(1:num_f, :); % store average spectrum
     end % for
 
     if isreal(x) == true

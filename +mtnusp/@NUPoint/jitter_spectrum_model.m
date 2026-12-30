@@ -21,7 +21,7 @@ function [S, f, phi_square] = jitter_spectrum_model(len, lambda, sigma, Fs, opti
     % See also .
 
     % Copyright 2024 Richard J. Cui. Created: Tue 02/13/2024  1:24:54.548 PM
-    % $Revision: 0.1 $  $Date: Tue 02/13/2024  1:24:54.573 PM $
+    % $Revision: 0.2 $  $Date: Tue 12/29/2026  8:45:00.000 PM $
     %
     % Rocky Creek Dr. NE
     % Rochester, MN 55906, USA
@@ -74,7 +74,8 @@ function [S, f, phi_square] = jitter_spectrum_model(len, lambda, sigma, Fs, opti
 
     % Define the power of the characteristic function of a Gaussian process
     % ---------------------------------------------------------------------
-    phi2 = @(x) exp(- sigma ^ 2 * (x / mz * lambda * len) .^ 2);
+    % |E[exp(-2i * pi * f * e)]| ^ 2 for the jitter e ~ N(0, sigma ^ 2)
+    phi2 = @(x) exp(- (2 * pi * sigma * x) .^ 2);
 
     % spectrum of regular grid
     % ------------------------
